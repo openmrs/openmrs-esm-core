@@ -12,6 +12,11 @@ describe('the public configuration API', () => {
     }
   });
 
+  it('exposes the markers a build rewrites schema declarations into', () => {
+    expect(publicApi).toHaveProperty('requireStaticConfigSchema');
+    expect(publicApi).toHaveProperty('requireStaticExtensionConfigSchema');
+  });
+
   it('exposes the validator vocabulary a module writes schemas with', () => {
     expect(publicApi).toHaveProperty('validators');
     expect(publicApi).toHaveProperty('validator');
