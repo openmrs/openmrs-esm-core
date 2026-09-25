@@ -16,6 +16,7 @@ const sass = require('sass-embedded');
 const semver = require('semver');
 const { getTimestamp, normalizeEnvironment, removeTrailingSlash } = require('./tools/helpers');
 const { ShellHtmlPlugin } = require('./tools/shell-html-plugin');
+const { readConfigSchema } = require('./tools/config-schema');
 
 const { name, version, dependencies, devDependencies } = require('./package.json');
 const sharedDependencies = require('./dependencies.json');
@@ -183,7 +184,11 @@ module.exports = (env, argv = []) => {
 
             const routesFile = resolve(distDir, 'routes.json');
             if (checkFileExists(routesFile)) {
-              coreRoutes[name] = JSON.parse(readFileSync(routesFile));
+              // Schemas come only from config-schema.json, which readConfigSchema checks.
+              const { configurationSchema, extensionConfigurationSchemas, ...appRoutes } = JSON.parse(
+                readFileSync(routesFile),
+              );
+              coreRoutes[name] = { ...appRoutes, ...readConfigSchema(distDir, name) };
             }
           } else {
             console.warn(`Not serving ${name} because couldn't find ${distDir}`);

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mkdtempSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { getAvailablePort } from '../utils/port';
@@ -11,9 +11,6 @@ vi.mock('../utils/logger', () => ({
   logWarn: vi.fn(),
   logFail: vi.fn(),
 }));
-
-// Prevent node-watch from setting up real filesystem watchers
-vi.mock('node-watch', () => ({ default: vi.fn() }));
 
 // Prevent browser from opening
 vi.mock('open', () => ({ default: vi.fn().mockResolvedValue(undefined) }));
@@ -48,7 +45,7 @@ function defaultArgs(overrides: Partial<DevelopArgs> = {}): DevelopArgs {
     open: false,
     importmap: { type: 'inline', value: '{"imports":{}}' },
     routes: { type: 'inline', value: '{}' },
-    watchedRoutesPaths: {},
+    watchedApps: {},
     spaPath: '/openmrs/spa',
     apiUrl: '/openmrs',
     configUrls: [],
@@ -238,6 +235,47 @@ describe('runDevelop', () => {
       const scriptSrc = /<script src="(\/openmrs\.[a-f0-9]+\.js)">/.exec(html);
       expect(scriptSrc).not.toBeNull();
       expect((await fetch(`${baseUrl}${scriptSrc![1]}`)).status).toBe(200);
+    }, 15_000);
+  });
+  describe('watching a developed app', () => {
+    it('serves a configuration schema that is first written after the server starts', async () => {
+      const dir = createTempDir();
+      mkdirSync(join(dir, 'src'));
+      const routesFile = join(dir, 'src', 'routes.json');
+      writeFileSync(routesFile, JSON.stringify({ pages: [] }));
+      const cacheDir = join(dir, 'node_modules', '.cache', 'openmrs');
+      const artifact = join(cacheDir, 'config-schema.json');
+      const project = { name: '@openmrs/esm-foo-app', version: '1.0.0' } as any;
+
+      const port = await getAvailablePort(20000);
+      const baseUrl = await startDevServer(
+        defaultArgs({
+          port,
+          routes: { type: 'inline', value: JSON.stringify({ routes: { [project.name]: { pages: [] } } }) },
+          watchedApps: {
+            [project.name]: {
+              sourceDirectory: dir,
+              project,
+              paths: [routesFile, join(dir, 'src', 'config-schema.json'), artifact],
+            },
+          },
+        }),
+      );
+
+      // As when the first build's extraction failed and a later one succeeds.
+      mkdirSync(cacheDir, { recursive: true });
+      writeFileSync(artifact, JSON.stringify({ configurationSchema: { foo: { _type: 'String', _default: 'x' } } }));
+
+      let registry: any;
+      for (let i = 0; i < 30; i++) {
+        await new Promise((r) => setTimeout(r, 100));
+        registry = await (await fetch(`${baseUrl}/openmrs/spa/routes.registry.json`)).json();
+        if (registry.routes[project.name].configurationSchema) {
+          break;
+        }
+      }
+
+      expect(registry.routes[project.name].configurationSchema).toEqual({ foo: { _type: 'String', _default: 'x' } });
     }, 15_000);
   });
 });
