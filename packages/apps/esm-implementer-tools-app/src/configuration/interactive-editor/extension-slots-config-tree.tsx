@@ -58,12 +58,31 @@ function ExtensionSlotConfigTree({ config, path }: ExtensionSlotConfigProps) {
   const { uiSelectedPath } = useStore(implementerToolsStore);
 
   const itemRef = useRef<HTMLLIElement>(null);
+  const configureRef = useRef<HTMLSpanElement>(null);
 
+  // A path into this slot's `configure` object, such as one extension's entry, is shown at the
+  // `configure` row, which edits that object as a whole.
   useEffect(() => {
-    const shouldFocus = isEqual(uiSelectedPath, path);
-    if (shouldFocus) {
-      itemRef.current?.scrollIntoView();
+    const target = isEqual(uiSelectedPath, path)
+      ? itemRef.current
+      : isEqual(uiSelectedPath?.slice(0, path.length + 1), [...path, 'configure'])
+        ? configureRef.current
+        : null;
+    const panel = target?.closest('.cds--accordion__wrapper');
+    if (!target || !panel) {
+      return;
     }
+
+    // A module opened for this path has no height until Carbon has opened it and its open transition is
+    // under way, and scrolling before then does nothing.
+    const observer = new ResizeObserver(() => {
+      if (panel.getBoundingClientRect().height > 0) {
+        observer.disconnect();
+        target.scrollIntoView();
+      }
+    });
+    observer.observe(panel);
+    return () => observer.disconnect();
   }, [uiSelectedPath]);
 
   function setActiveExtensionSlotOnMouseEnter(moduleName, slotName) {
@@ -115,6 +134,7 @@ function ExtensionSlotConfigTree({ config, path }: ExtensionSlotConfigProps) {
           label={key}
           key={path.join('.') + key}
           leaf={true}
+          ref={key === 'configure' ? configureRef : undefined}
           onMouseEnter={() => setActiveItemDescriptionOnMouseEnter(moduleName, slotName, key, config?.[key])}
           onMouseLeave={() => removeActiveItemDescriptionOnMouseLeave([moduleName, slotName, key])}
         >
