@@ -1,43 +1,71 @@
-import React, { useRef, useState } from 'react';
+import React, { useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TextInput } from '@carbon/react';
 import styles from './verification-code-input.scss';
 
 interface VerificationCodeInputProps {
-  length: number;
-  onChange: (code: string) => void;
+  value: string;
+  onChange: (value: string) => void;
+  length?: number;
+  disabled?: boolean;
+  label?: React.ReactNode;
+  helperText?: React.ReactNode;
+  invalid?: boolean;
+  invalidText?: React.ReactNode;
+  autoFocus?: boolean;
 }
 
-const VerificationCodeInput: React.FC<VerificationCodeInputProps> = ({ length = 6, onChange }) => {
+const VerificationCodeInput: React.FC<VerificationCodeInputProps> = ({
+  value,
+  onChange,
+  length = 6,
+  disabled = false,
+  label,
+  helperText,
+  invalid = false,
+  invalidText,
+  autoFocus = true,
+}) => {
   const { t } = useTranslation();
-  const [otp, setOtp] = useState<string[]>(new Array(length).fill(''));
+  const baseId = useId();
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
-  // Handle the code input typing
+  const helperId = `${baseId}-helper`;
+  const errorId = `${baseId}-error`;
+  const describedBy =
+    [invalid && invalidText ? errorId : null, helperText ? helperId : null].filter(Boolean).join(' ') || undefined;
+
+  const digitsArray = Array.from({ length }, (_, index) => value[index] ?? '');
+
+  // Handle typing and browser/OS autofill
   const handleCodeInputChange = (event: React.ChangeEvent<HTMLInputElement>, index: number) => {
-    // Only allow numeric input
-    const value = event.target.value;
-    if (!/^[0-9]*$/.test(value)) return;
+    const digits = event.target.value.replace(/\D/g, '');
 
-    // Take only the last character
-    const newOtp = [...otp];
-    newOtp[index] = value.substring(value.length - 1);
-    setOtp(newOtp);
-
-    // Notify the parent component of the current input value
-    const combinedOtp = newOtp.join('');
-    onChange(combinedOtp);
-
-    // Move focus to the next input box if the current one is filled
-    if (value && index < length - 1 && inputRefs.current[index + 1]) {
-      inputRefs.current[index + 1]?.focus();
+    if (digits.length === 0) {
+      if (index < value.length) {
+        onChange(value.slice(0, index) + value.slice(index + 1));
+      }
+      return;
     }
+
+    if (digits.length <= 2) {
+      const char = digits[digits.length - 1];
+      const clampedIndex = Math.min(index, value.length);
+      const nextValue = (value.slice(0, clampedIndex) + char + value.slice(clampedIndex + 1)).slice(0, length);
+      onChange(nextValue);
+      inputRefs.current[Math.min(clampedIndex + 1, length - 1)]?.focus();
+      return;
+    }
+
+    const nextValue = digits.slice(0, length);
+    onChange(nextValue);
+    inputRefs.current[Math.min(nextValue.length, length - 1)]?.focus();
   };
 
-  // Handle backspace to move focus to the previous input box
+  // Handle backspace and arrow key navigation
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>, index: number) => {
     if (event.key === 'Backspace') {
-      if (!otp[index] && index > 0 && inputRefs.current[index - 1]) {
+      if (!digitsArray[index] && index > 0) {
         inputRefs.current[index - 1]?.focus();
       }
     } else if (event.key === 'ArrowLeft' && index > 0) {
@@ -50,48 +78,39 @@ const VerificationCodeInput: React.FC<VerificationCodeInputProps> = ({ length = 
   };
 
   // Handle copy and paste to allow pasting the entire code
-  const handlePaste = (event: React.ClipboardEvent<HTMLInputElement>) => {
+  const handlePaste = (event: React.ClipboardEvent<HTMLDivElement>) => {
     event.preventDefault();
-
-    const pastedData = event.clipboardData.getData('text').replace(/\s/g, '').slice(0, length);
-
-    // Only numbers are allowed to paste
-    if (!/^\d+$/.test(pastedData)) return;
-
-    // Spread the pasted code across the input boxes
-    const newOtp = new Array(length).fill('');
-    pastedData.split('').forEach((char, index) => {
-      newOtp[index] = char;
-    });
-    setOtp(newOtp);
-
-    // Notify the parent component of the pasted input value
-    const combinedOtp = newOtp.join('');
-    onChange(combinedOtp);
-
-    if (pastedData.length === length) {
-      inputRefs.current[length - 1]?.focus();
-    } else {
-      inputRefs.current[pastedData.length]?.focus();
+    if (disabled) {
+      return;
     }
+
+    const pastedData = event.clipboardData.getData('text').replace(/\D/g, '').slice(0, length);
+    if (!pastedData) {
+      return;
+    }
+
+    onChange(pastedData);
+    inputRefs.current[Math.min(pastedData.length, length - 1)]?.focus();
   };
 
   return (
-    <fieldset className={styles.wrapper}>
-      <legend className={styles.label}>{t('enterCode', 'Enter the code from your authenticator app')}</legend>
+    <fieldset className={styles.wrapper} disabled={disabled}>
+      <legend className={styles.label}>{label ?? t('enterCode', 'Enter the code from your authenticator app')}</legend>
       <div className={styles.otpContainer} onPaste={handlePaste}>
-        {otp.map((data, index) => (
+        {digitsArray.map((digit, index) => (
           <TextInput
             className={styles.otpInput}
             key={index}
-            id={`otp-input-${index}`}
+            id={`${baseId}-otp-input-${index}`}
             type="text"
             inputMode="numeric"
             pattern="[0-9]*"
-            autoComplete="one-time-code"
-            autoFocus={index === 0}
-            maxLength={1}
-            value={data}
+            autoComplete={index === 0 ? 'one-time-code' : 'off'}
+            autoFocus={autoFocus && index === 0}
+            value={digit}
+            disabled={disabled}
+            aria-invalid={invalid || undefined}
+            aria-describedby={describedBy}
             labelText={t('digitLabel', 'Digit {{number}}', { number: index + 1 })}
             hideLabel
             ref={(el: HTMLInputElement | null) => {
@@ -103,6 +122,16 @@ const VerificationCodeInput: React.FC<VerificationCodeInputProps> = ({ length = 
           />
         ))}
       </div>
+      {helperText && (
+        <div id={helperId} className={styles.helperText}>
+          {helperText}
+        </div>
+      )}
+      {invalid && invalidText && (
+        <div id={errorId} className={styles.invalidText} role="alert">
+          {invalidText}
+        </div>
+      )}
     </fieldset>
   );
 };
