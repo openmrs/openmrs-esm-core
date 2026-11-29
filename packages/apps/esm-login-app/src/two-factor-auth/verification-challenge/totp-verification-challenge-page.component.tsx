@@ -78,7 +78,9 @@ const TotpVerificationChallengePage: React.FC = () => {
       </div>
       <form onSubmit={handleVerify}>
         <VerificationCodeInput
+          value={code}
           length={6}
+          disabled={isVerifying}
           onChange={(currentCode) => {
             setCode(currentCode);
           }}
