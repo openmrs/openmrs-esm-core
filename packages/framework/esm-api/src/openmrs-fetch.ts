@@ -1,5 +1,5 @@
 /** @module @category API */
-import { isPlainObject } from 'lodash-es';
+import { isPlainObject, trimEnd } from 'lodash-es';
 import { getConfig } from '@openmrs/esm-config';
 import { clearHistory, navigate } from '@openmrs/esm-navigation';
 import type { FetchResponse } from './types';
@@ -51,7 +51,7 @@ export function makeUrl(path: string) {
 export function toApiOrigin(uri: string, origin?: string): string {
   const base = new URL(window.openmrsBase ?? '/openmrs', window.location.href);
   const url = new URL(uri);
-  if (!url.pathname.startsWith(`${base.pathname.replace(/\/+$/, '')}/ws/`)) {
+  if (!url.pathname.startsWith(`${trimEnd(base.pathname, '/')}/ws/`)) {
     return uri;
   }
   return `${origin ?? base.origin}${url.pathname}${url.search}${url.hash}`;
