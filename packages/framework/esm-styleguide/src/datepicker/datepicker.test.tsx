@@ -1,6 +1,6 @@
 import React from 'react';
 import type { i18n } from 'i18next';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -319,6 +319,58 @@ describe('OpenmrsDatePicker', () => {
       await user.click(dayCell);
       await waitFor(() => {
         expect(onChange).toHaveBeenCalledWith(new Date(2025, 5, 15));
+      });
+    });
+  });
+
+  describe('clearing part of a complete date', () => {
+    const november1st = new Date(2025, 10, 1);
+
+    // happy-dom dispatches `selectionchange` synchronously from Selection.collapse, which re-triggers
+    // React Aria's own selectionchange listener forever. Real browsers fire it asynchronously.
+    let collapseSpy: { mockRestore: () => void } | undefined;
+
+    beforeEach(() => {
+      const selection = window.getSelection();
+      if (selection) {
+        collapseSpy = vi.spyOn(Object.getPrototypeOf(selection), 'collapse').mockImplementation(() => {});
+      }
+    });
+
+    afterEach(() => {
+      collapseSpy?.mockRestore();
+    });
+
+    it('should report undefined when the year is cleared and keep the other segments', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(<OpenmrsDatePicker aria-label="datepicker" defaultValue={november1st} onChange={onChange} />);
+
+      await user.click(screen.getByRole('spinbutton', { name: /year/i }));
+      await user.keyboard('{Backspace}{Backspace}{Backspace}{Backspace}');
+
+      expect(screen.getByRole('spinbutton', { name: /year/i })).toHaveTextContent('yyyy');
+      expect(screen.getByRole('spinbutton', { name: /day/i })).toHaveTextContent('01');
+      expect(screen.getByRole('spinbutton', { name: /month/i })).toHaveTextContent('11');
+      await waitFor(() => {
+        expect(onChange).toHaveBeenLastCalledWith(undefined);
+      });
+    });
+
+    it('should report the date again when a cleared segment is completed back to the same date', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(<OpenmrsDatePicker aria-label="datepicker" defaultValue={november1st} onChange={onChange} />);
+
+      await user.click(screen.getByRole('spinbutton', { name: /day/i }));
+      await user.keyboard('{Backspace}{Backspace}');
+      await waitFor(() => {
+        expect(onChange).toHaveBeenLastCalledWith(undefined);
+      });
+
+      await user.keyboard('01');
+      await waitFor(() => {
+        expect(onChange).toHaveBeenLastCalledWith(november1st);
       });
     });
   });
