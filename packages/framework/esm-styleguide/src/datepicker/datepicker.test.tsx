@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { i18n } from 'i18next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
@@ -10,6 +10,26 @@ import { DEFAULT_MIN_DATE_FLOOR } from './defaults';
 import styles from './datepicker.module.scss';
 
 window.i18next = { language: 'en' } as i18n;
+
+function ControlledDatePicker({
+  initialValue,
+  onChange,
+}: {
+  initialValue: Date;
+  onChange: (date?: Date | null) => void;
+}) {
+  const [value, setValue] = useState<Date | null | undefined>(initialValue);
+  return (
+    <OpenmrsDatePicker
+      aria-label="datepicker"
+      value={value}
+      onChange={(date) => {
+        onChange(date);
+        setValue(date);
+      }}
+    />
+  );
+}
 
 describe('OpenmrsDatePicker', () => {
   beforeEach(() => {
@@ -372,6 +392,29 @@ describe('OpenmrsDatePicker', () => {
       await waitFor(() => {
         expect(onChange).toHaveBeenLastCalledWith(november1st);
       });
+    });
+
+    it('should keep the other segments and report the restored date when the parent stores each change', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(<ControlledDatePicker initialValue={november1st} onChange={onChange} />);
+
+      await user.click(screen.getByRole('spinbutton', { name: /day/i }));
+      await user.keyboard('{Backspace}{Backspace}');
+
+      await waitFor(() => {
+        expect(onChange).toHaveBeenLastCalledWith(undefined);
+      });
+      expect(screen.getByRole('spinbutton', { name: /day/i })).toHaveTextContent('dd');
+      expect(screen.getByRole('spinbutton', { name: /month/i })).toHaveTextContent('11');
+      expect(screen.getByRole('spinbutton', { name: /year/i })).toHaveTextContent('2025');
+
+      await user.keyboard('01');
+
+      await waitFor(() => {
+        expect(onChange).toHaveBeenLastCalledWith(november1st);
+      });
+      expect(screen.getByLabelText('datepicker')).toHaveTextContent('01/11/2025');
     });
   });
 });
