@@ -18,7 +18,6 @@ import { createCalendar, type DateValue, toCalendar } from '@internationalized/d
 
 interface OpenmrsDateInputProps {
   id?: string;
-  onChange?: (value: DateValue | null) => void;
 }
 
 /**
@@ -30,6 +29,11 @@ interface OpenmrsDateInputProps {
  * with the old date while the field looks cleared. When that happens we set the picker's value to `null`, while the
  * field keeps the old date as its own value so that the segments that are still filled in are not wiped. Once the
  * date is complete again it is reported, even if it is the same date as before.
+ *
+ * This is a workaround on our side. React Aria stopped reporting partly cleared dates in
+ * https://github.com/adobe/react-spectrum/issues/9510, which reached us in
+ * https://github.com/openmrs/openmrs-esm-core/pull/1975, and they won't report `null` for them
+ * (https://github.com/adobe/react-spectrum/issues/9624). It can be dropped if React Aria adds a supported way.
  */
 export const DatePickerInput = /*#__PURE__*/ forwardRef<HTMLDivElement, DateInputProps & OpenmrsDateInputProps>(
   function DatePickerInput(props, ref) {
@@ -37,7 +41,7 @@ export const DatePickerInput = /*#__PURE__*/ forwardRef<HTMLDivElement, DateInpu
     const [dateFieldProps, fieldRef] = useContextProps(props, ref, DateFieldContext);
     const { locale } = useLocale();
 
-    const pickerValue = datePickerState.value as DateValue | null;
+    const pickerValue = (datePickerState.value ?? null) as DateValue | null;
     // The last complete date the picker held. Kept while a segment is cleared so the field doesn't wipe the others.
     const [lastCompleteValue, setLastCompleteValue] = useState<DateValue | null>(pickerValue);
     if (pickerValue && pickerValue !== lastCompleteValue) {
@@ -50,6 +54,7 @@ export const DatePickerInput = /*#__PURE__*/ forwardRef<HTMLDivElement, DateInpu
       ...dateFieldProps,
       value: isPartial ? lastCompleteValue : pickerValue,
       onChange: (value) => {
+        // The field reports a complete date (or a full clear) itself, so we are no longer in the partial state.
         setIsPartial(false);
         datePickerState.setValue(value as DateValue | null);
       },
@@ -90,7 +95,26 @@ export const DatePickerInput = /*#__PURE__*/ forwardRef<HTMLDivElement, DateInpu
     }, [datePickerState, draftMatchesLastCompleteValue, hasEmptySegment, isPartial, lastCompleteValue, pickerValue]);
 
     const inputRef = useRef<HTMLInputElement>(null);
-    const { fieldProps, inputProps } = useDateField({ ...dateFieldProps, inputRef }, state, fieldRef);
+    // React Aria commits validation on blur only when the field's value changed. While part of the date is cleared
+    // the field keeps the last complete date, so compare the picker's value instead. A partial draft that React Aria
+    // completes on blur (e.g. 31/02 becoming 28/02) only reaches the picker's value after this handler runs.
+    const pickerValueOnFocus = useRef<DateValue | null>(null);
+    const { fieldProps, inputProps } = useDateField(
+      {
+        ...dateFieldProps,
+        inputRef,
+        onFocus: () => {
+          pickerValueOnFocus.current = pickerValue;
+        },
+        onBlur: () => {
+          if (isPartial || pickerValue !== pickerValueOnFocus.current) {
+            datePickerState.commitValidation();
+          }
+        },
+      },
+      state,
+      fieldRef,
+    );
 
     const onClick = useCallback(() => {
       if (!state.isDisabled) {
@@ -102,7 +126,9 @@ export const DatePickerInput = /*#__PURE__*/ forwardRef<HTMLDivElement, DateInpu
       <Provider
         values={[
           [DateFieldStateContext, state],
-          [InputContext, { ...inputProps, ref: inputRef }],
+          // While part of the date is cleared, the field still holds the last complete date. The form input follows the
+          // picker's value instead, so a form doesn't submit the old date.
+          [InputContext, { ...inputProps, value: pickerValue?.toString() ?? '', ref: inputRef }],
           [GroupContext, { ...fieldProps, ref: fieldRef, isInvalid: state.isInvalid }],
         ]}
       >
@@ -115,7 +141,6 @@ export const DatePickerInput = /*#__PURE__*/ forwardRef<HTMLDivElement, DateInpu
           isDisabled={state.isDisabled}
           isInvalid={state.isInvalid}
           onClick={onClick}
-          onChange={undefined}
         >
           {state.segments.map((segment, i) => cloneElement(props.children(segment), { key: i }))}
         </Group>

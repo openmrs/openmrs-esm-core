@@ -416,5 +416,37 @@ describe('OpenmrsDatePicker', () => {
       });
       expect(screen.getByLabelText('datepicker')).toHaveTextContent('01/11/2025');
     });
+
+    it('should not submit the old date while part of the date is cleared', async () => {
+      const user = userEvent.setup();
+      render(
+        <form aria-label="Visit form">
+          <OpenmrsDatePicker aria-label="datepicker" name="visitDate" defaultValue={november1st} />
+        </form>,
+      );
+      const form = screen.getByRole('form', { name: 'Visit form' }) as HTMLFormElement;
+      expect(new FormData(form).getAll('visitDate')).toContain('2025-11-01');
+
+      await user.click(screen.getByRole('spinbutton', { name: /day/i }));
+      await user.keyboard('{Backspace}{Backspace}');
+
+      expect(new FormData(form).getAll('visitDate')).not.toContain('2025-11-01');
+    });
+
+    it('should not report a complete but invalid date (31/02) while it is being typed', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(<OpenmrsDatePicker aria-label="datepicker" defaultValue={new Date(2025, 0, 31)} onChange={onChange} />);
+
+      await user.click(screen.getByRole('spinbutton', { name: /month/i }));
+      await user.keyboard('{Backspace}{Backspace}');
+      await waitFor(() => {
+        expect(onChange).toHaveBeenLastCalledWith(undefined);
+      });
+
+      await user.keyboard('02');
+
+      expect(onChange.mock.calls.every(([value]) => value === undefined)).toBe(true);
+    });
   });
 });
