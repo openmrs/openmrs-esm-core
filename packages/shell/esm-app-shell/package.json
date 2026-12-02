@@ -31,7 +31,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@carbon/react": "^1.92.1",
+    "@carbon/react": "1.121.0",
     "@internationalized/date": "^3.12.4",
     "@module-federation/enhanced": "2.9.3",
     "@module-federation/error-codes": "2.9.3",
