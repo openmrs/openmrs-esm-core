@@ -448,5 +448,24 @@ describe('OpenmrsDatePicker', () => {
 
       expect(onChange.mock.calls.every(([value]) => value === undefined)).toBe(true);
     });
+
+    it('should show the required error on blur while part of the date is cleared, and clear it once the date is typed back', async () => {
+      const user = userEvent.setup();
+      render(
+        <>
+          <OpenmrsDatePicker aria-label="datepicker" isRequired defaultValue={november1st} />
+          <button>Other</button>
+        </>,
+      );
+      const day = screen.getByRole('spinbutton', { name: /day/i });
+      await user.click(day);
+      await user.keyboard('{Backspace}{Backspace}');
+      await user.click(screen.getByRole('button', { name: 'Other' }));
+      expect(day).toHaveAttribute('aria-invalid', 'true');
+      await user.click(day);
+      await user.keyboard('01');
+      await user.click(screen.getByRole('button', { name: 'Other' }));
+      expect(day).not.toHaveAttribute('aria-invalid');
+    });
   });
 });

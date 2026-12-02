@@ -31,14 +31,14 @@ interface OpenmrsDateInputProps {
  * date is complete again it is reported, even if it is the same date as before.
  *
  * This is a workaround on our side. React Aria stopped reporting partly cleared dates in
- * https://github.com/adobe/react-spectrum/issues/9510, which reached us in
+ * https://github.com/adobe/react-spectrum/pull/9510, which reached us in
  * https://github.com/openmrs/openmrs-esm-core/pull/1975, and they won't report `null` for them
  * (https://github.com/adobe/react-spectrum/issues/9624). It can be dropped if React Aria adds a supported way.
  */
 export const DatePickerInput = /*#__PURE__*/ forwardRef<HTMLDivElement, DateInputProps & OpenmrsDateInputProps>(
   function DatePickerInput(props, ref) {
     const datePickerState = useContext(DatePickerStateContext)!;
-    const [dateFieldProps, fieldRef] = useContextProps(props, ref, DateFieldContext);
+    const [dateFieldProps, fieldRef] = useContextProps({ slot: props.slot }, ref, DateFieldContext);
     const { locale } = useLocale();
 
     const pickerValue = (datePickerState.value ?? null) as DateValue | null;
