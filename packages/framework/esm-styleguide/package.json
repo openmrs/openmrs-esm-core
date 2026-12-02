@@ -69,7 +69,7 @@
   },
   "dependencies": {
     "@carbon/charts": "^1.27.0",
-    "@carbon/react": "^1.92.1",
+    "@carbon/react": "1.121.0",
     "@internationalized/date": "^3.12.4",
     "d3": "^7.9.2",
     "geopattern": "^1.2.3",
