@@ -172,7 +172,7 @@ The config file can also have:
 
 ### `openmrs build`
 
-`build` compiles the app shell (its `index.html`, the framework bundle and the styles) into the target directory, next to what `assemble` wrote. Then it writes gzip and brotli copies of the text files in that directory, including the modules from `assemble`.
+`build` copies the prebuilt app shell (the framework bundle and the styles) into the target directory, next to what `assemble` wrote, and writes the `index.html` and web app manifest that load it with your settings. The app shell is the build published with this version of the CLI, so every distribution built with that version runs the same app shell code. Then it writes gzip and brotli copies of the text files in that directory, including the modules from `assemble`.
 
 Its settings can come from flags or from a build config file:
 
@@ -199,9 +199,10 @@ Its settings can come from flags or from a build config file:
 | `--config-url` | `configUrls` | | URLs of frontend configuration files the app loads when it starts. Can be repeated. |
 | `--config-path` | `configPaths` | | Local frontend configuration files to copy into the target and load when the app starts. Can be repeated. |
 | `--page-title` | `pageTitle` | `OpenMRS` | The title shown in the browser tab. |
+| `--favicon` | `favicon` | `favicon.ico` under the SPA path | The favicon: a local file, which is copied into the target directory, or a URL. |
 | `--default-locale` | `defaultLocale` | `en` | The default locale, like `en` or `en_GB`. |
-| `--env` | `env` | `production` | The environment to build for. |
-| `--asset` | | | CSS or JS files to copy into `assets/` and include in `index.html`. Can be repeated. |
+| `--env` | `env` | `production` | The environment the app starts in: `production`, `development` or `test`. |
+| `--asset` | `assets` | | CSS or JS files to copy into `assets/` and include in `index.html`. Can be repeated. |
 | `--fresh` | | | Empty the target directory before building. This also removes everything `assemble` put there. |
 | `--no-compress` | `compress` | | Don't write compressed copies. |
 | `--no-compress-gzip` | `compressGzip` | | Don't write `.gz` copies. |
@@ -211,8 +212,8 @@ A few things to know:
 
 - When a setting is in both the build config and a flag, the build config wins. That's because most flags have a default, and the CLI can't tell a default apart from a value you passed. `importmap`, `routes` and `defaultLocale` are only set when you pass the flag, so for those the flag wins.
 - Set `importmap` and `routes` to absolute paths under `spaPath`, like the example above. The defaults are relative, so the browser resolves them against the current page's URL rather than the SPA path. Files from `--config-path` are loaded by their file name alone, so they're relative in the same way. `configUrls` can use `${openmrsSpaBase}` (for example `${openmrsSpaBase}/config.json`), which the app fills in with the SPA path.
-- `--asset` only works as a flag for now. `assets` in the build config is ignored.
-- Use absolute paths for local files in `configPaths` in the build config, and in `--importmap` or `--routes`. Relative paths there aren't resolved against your current directory yet. Relative paths passed with `--config-path` work.
+- `assets` in the build config is used only when no `--asset` flag is passed.
+- Relative paths to local files are resolved against your current directory. A file that `favicon`, `configPaths` or `assets` in the build config names, and that isn't there, is looked for next to the build config.
 
 #### Compressed copies
 
