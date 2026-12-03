@@ -1,21 +1,16 @@
-import { createRequire } from 'node:module';
-import type rspack from '@rspack/core';
-import { copyFileSync, existsSync, readdirSync, readFileSync, statSync } from 'fs';
-import { basename, join, parse, resolve } from 'path';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'fs';
+import { basename, dirname, join, parse, relative, resolve } from 'path';
 import {
   checkImportmapJson,
   checkRoutesJson,
   compressAssets,
   getImportMap,
   getRoutes,
-  loadBundlerConfig,
+  loadShell,
   logInfo,
   resolveCompression,
+  shellRenderedFiles,
 } from '../utils';
-
-type RspackExport = typeof rspack;
-
-/* eslint-disable no-console */
 
 export interface BuildArgs {
   target: string;
@@ -27,10 +22,11 @@ export interface BuildArgs {
   fresh?: boolean;
   apiUrl: string;
   pageTitle: string;
+  favicon?: string;
+  env: string;
   configUrls: Array<string>;
   configPaths: Array<string>;
   buildConfig?: string;
-  env: string;
   assets: Array<string>;
   compress?: boolean;
   compressGzip?: boolean;
@@ -43,22 +39,41 @@ export type BuildConfig = Partial<{
   configPaths: Array<string>;
   defaultLocale: string;
   pageTitle: string;
+  favicon: string;
+  env: string;
   importmap: string;
   routes: string;
   spaPath: string;
-  env: string;
   assets: Array<string>;
   compress: boolean;
   compressGzip: boolean;
   compressBrotli: boolean;
 }>;
 
+/**
+ * Reads the build config. Its relative paths are resolved against the working directory or, for files that are
+ * not there, against the build config's directory.
+ */
 function loadBuildConfig(buildConfigPath?: string): BuildConfig {
-  if (buildConfigPath) {
-    return JSON.parse(readFileSync(buildConfigPath, 'utf8'));
-  } else {
-    return {} as BuildConfig;
+  if (!buildConfigPath) {
+    return {};
   }
+
+  const buildConfig: BuildConfig = JSON.parse(readFileSync(buildConfigPath, 'utf8'));
+  const resolvePath = (path: string) => {
+    if (existsSync(resolve(path))) {
+      return path;
+    }
+    const besideConfig = resolve(dirname(buildConfigPath), path);
+    return existsSync(besideConfig) ? besideConfig : path;
+  };
+
+  return {
+    ...buildConfig,
+    ...(buildConfig.favicon && { favicon: resolvePath(buildConfig.favicon) }),
+    ...(buildConfig.configPaths && { configPaths: buildConfig.configPaths.map(resolvePath) }),
+    ...(buildConfig.assets && { assets: buildConfig.assets.map(resolvePath) }),
+  };
 }
 
 function addConfigFilesFromPaths(configPaths: Array<string>, targetDir: string) {
@@ -68,9 +83,44 @@ function addConfigFilesFromPaths(configPaths: Array<string>, targetDir: string) 
   }
 }
 
+/**
+ * Copies a file, or a directory's contents, without the source's permissions, so that later writes to the
+ * target, like the next build's, can overwrite copies of read-only files.
+ *
+ * @param include Whether to copy a file or directory, given its path. Defaults to copying everything.
+ */
+function copyContents(source: string, destination: string, include: (path: string) => boolean = () => true) {
+  if (!include(source)) {
+    return;
+  }
+  if (statSync(source).isDirectory()) {
+    mkdirSync(destination, { recursive: true });
+    for (const entry of readdirSync(source)) {
+      copyContents(join(source, entry), join(destination, entry), include);
+    }
+  } else {
+    writeFileSync(destination, readFileSync(source));
+  }
+}
+
+/**
+ * Copies a favicon given as a local file into the target directory. Any other value is the favicon's URL.
+ */
+function addFavicon(favicon: string | undefined, targetDir: string): { favicon?: string; faviconFile?: string } {
+  if (!favicon || /^https?:\/\//.test(favicon)) {
+    return { favicon };
+  }
+
+  const path = resolve(favicon);
+  if (!existsSync(path) || !statSync(path).isFile()) {
+    return { favicon };
+  }
+
+  copyContents(path, join(targetDir, basename(path)));
+  return { faviconFile: basename(path) };
+}
+
 export async function runBuild(args: BuildArgs) {
-  const require = createRequire(import.meta.url);
-  const rspack: RspackExport = require('@rspack/core');
   const buildConfig = loadBuildConfig(args.buildConfig);
   const configUrls = buildConfig.configUrls || args.configUrls;
   for (let configPath of buildConfig.configPaths || args.configPaths) {
@@ -124,49 +174,48 @@ export async function runBuild(args: BuildArgs) {
     }
   }
 
-  const config = loadBundlerConfig({
+  logInfo(`Building the app shell into ${args.target} ...`);
+
+  if (args.fresh) {
+    rmSync(args.target, { recursive: true, force: true });
+  }
+
+  const shell = loadShell();
+  copyContents(shell.dist, args.target, (source) => {
+    const path = relative(shell.dist, source);
+    return !shellRenderedFiles.some((file) => (typeof file === 'string' ? file === path : file.test(path)));
+  });
+
+  const assets = (args.assets?.length ? args.assets : (buildConfig.assets ?? [])).map((asset) => resolve(asset));
+  if (assets.length) {
+    mkdirSync(join(args.target, 'assets'), { recursive: true });
+    for (const asset of assets) {
+      // A directory's contents are copied, not the directory itself.
+      copyContents(
+        asset,
+        statSync(asset).isDirectory() ? join(args.target, 'assets') : join(args.target, 'assets', basename(asset)),
+      );
+    }
+  }
+
+  const { indexHtml, manifest } = shell.render({
     importmap: importMap,
     routes,
-    env: buildConfig.env || args.env,
     apiUrl: buildConfig.apiUrl || args.apiUrl,
+    env: buildConfig.env || args.env,
     configUrls: configUrls,
     defaultLocale: args.defaultLocale || buildConfig.defaultLocale,
     pageTitle: buildConfig.pageTitle || args.pageTitle,
+    ...addFavicon(buildConfig.favicon || args.favicon, args.target),
     spaPath: buildConfig.spaPath || args.spaPath,
-    fresh: args.fresh ?? false,
-    assets: args.assets || buildConfig.assets || [],
+    extraAssets: assets.map((asset) => `assets/${basename(asset)}`),
   });
+  writeFileSync(join(args.target, 'index.html'), indexHtml);
+  writeFileSync(join(args.target, manifest.fileName), manifest.content);
 
-  logInfo(`Running build process ...`);
+  addConfigFilesFromPaths(buildConfig.configPaths || args.configPaths, args.target);
 
-  const compiler = rspack({
-    ...config,
-    output: {
-      ...config.output,
-      path: args.target,
-    },
-  });
-
-  await new Promise<void>((resolve, reject) => {
-    compiler.run((err, stats) => {
-      if (err || stats?.hasErrors()) {
-        reject(err ?? new Error(stats?.compilation.errors.toString()));
-      } else {
-        if (stats) {
-          console.log(
-            stats.toString({
-              colors: true,
-            }),
-          );
-        }
-
-        addConfigFilesFromPaths(buildConfig.configPaths || args.configPaths, args.target);
-
-        logInfo(`Build finished.`);
-        resolve();
-      }
-    });
-  });
+  logInfo(`Build finished.`);
 
   // Compression runs after the bundler so that it covers both what the bundler just wrote
   // and the output of `assemble`
