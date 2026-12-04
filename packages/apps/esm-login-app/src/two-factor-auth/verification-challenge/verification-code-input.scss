@@ -1,5 +1,6 @@
 @use '@carbon/layout';
 @use '@carbon/type';
+@use '@openmrs/esm-styleguide/src/vars' as *;
 
 .otpContainer {
   display: flex;
@@ -31,4 +32,16 @@
   display: block;
   margin-bottom: layout.$spacing-03;
   padding: 0;
+}
+
+.helperText {
+  @include type.type-style('helper-text-01');
+  color: $text-02;
+  margin-top: layout.$spacing-02;
+}
+
+.invalidText {
+  @include type.type-style('helper-text-01');
+  color: $danger;
+  margin-top: layout.$spacing-02;
 }
