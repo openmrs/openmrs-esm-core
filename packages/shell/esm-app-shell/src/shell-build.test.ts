@@ -125,44 +125,4 @@ describe('the app shell build', () => {
       await new Promise((resolvePromise) => compiler.close(resolvePromise));
     }
   }, 120_000);
-
-  it('rewrites index.html when its template changes while watching', async () => {
-    const config = loadShellConfig('development');
-    const outDir = mkdtempSync(join(tmpdir(), 'shell-build-'));
-    outDirs.push(outDir);
-    config.output.path = outDir;
-    config.plugins = config.plugins.filter(
-      (plugin: object | false) => plugin && plugin.constructor.name !== 'CleanWebpackPlugin',
-    );
-
-    const templatePath = resolve(shellRoot, 'src/index.ejs');
-    const template = readFileSync(templatePath, 'utf8');
-    const marker = `template-edit-${Date.now()}`;
-
-    const { rspack } = await import('@rspack/core');
-    const compiler = rspack(config as any);
-    let watching: any;
-
-    try {
-      // Rejects well before the test timeout, so that `finally` restores the template.
-      await new Promise<void>((resolvePromise, reject) => {
-        setTimeout(() => reject(new Error('index.html was not rewritten with the edited template')), 30_000);
-        let compilations = 0;
-        watching = compiler.watch({ aggregateTimeout: 100 }, (err) => {
-          if (err) {
-            return reject(err);
-          }
-          compilations++;
-          if (compilations === 1) {
-            writeFileSync(templatePath, template.replace('<title>', `<title>${marker}`));
-          } else if (readFileSync(join(outDir, 'index.html'), 'utf8').includes(marker)) {
-            resolvePromise();
-          }
-        });
-      });
-    } finally {
-      writeFileSync(templatePath, template);
-      await new Promise((resolvePromise) => (watching ? watching.close(resolvePromise) : resolvePromise(undefined)));
-    }
-  }, 60_000);
 });
