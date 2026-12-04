@@ -23,7 +23,7 @@ describe('Logo', () => {
 
     render(<Logo />);
 
-    const logo = screen.getByRole('img');
+    const logo = screen.getByRole('img', { name: /openmrs logo/i });
 
     expect(logo).toBeInTheDocument();
     expect(logo).toContainHTML('svg');
