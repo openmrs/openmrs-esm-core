@@ -148,6 +148,10 @@ a.cds--side-nav__link--current::before,
       background-color: colors.$blue-10;
     }
 
+    &:not(:focus-visible)::after {
+      box-shadow: none;
+    }
+
     &::before {
       background-color: transparent;
     }
