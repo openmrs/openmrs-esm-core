@@ -306,6 +306,27 @@ export function formatPartialDate(dateString: string, options: Partial<FormatDat
 }
 
 /**
+ * Formats a patient's birth date for display.
+ *
+ * Birth dates are shown without a time, and a birth date that falls today
+ * must still be shown as a date rather than as "Today". Centralising those
+ * options here means a screen cannot get a birth date wrong by forgetting
+ * an option. Estimated (partial) birth dates keep their real precision:
+ * a year-only birth date shows just the year, and a year-and-month birth
+ * date shows just the month and year.
+ *
+ * Extra options (e.g. `mode: 'wide'`) may still be passed and override the
+ * birth-date defaults.
+ *
+ * @param dateString The birth date string to parse and format.
+ * @param options Optional formatting options, applied on top of the birth-date defaults.
+ * @returns The formatted birth date string, or `null` if the input cannot be parsed.
+ */
+export function formatBirthDate(dateString: string, options: Partial<FormatDateOptions> = {}) {
+  return formatPartialDate(dateString, { time: false, noToday: true, ...options });
+}
+
+/**
  * Formats the input date according to the current locale and the
  * given options.
  *

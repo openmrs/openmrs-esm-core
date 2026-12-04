@@ -20,6 +20,7 @@ export {
   parseDate,
   formatDate,
   formatPartialDate,
+  formatBirthDate,
   formatDatetime,
   formatTime,
   formatDuration,

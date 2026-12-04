@@ -3,7 +3,7 @@ import React, { useMemo } from 'react';
 import classNames from 'classnames';
 import { ExtensionSlot } from '@openmrs/esm-react-utils';
 import { getCoreTranslation } from '@openmrs/esm-translations';
-import { age, formatPartialDate, getPatientName } from '@openmrs/esm-utils';
+import { age, formatBirthDate, getPatientName } from '@openmrs/esm-utils';
 import { GenderFemaleIcon, GenderMaleIcon, GenderOtherIcon, GenderUnknownIcon } from '../../icons';
 import PatientBannerPatientIdentifiers from './patient-banner-patient-identifiers.component';
 import styles from './patient-banner-patient-info.module.scss';
@@ -88,7 +88,7 @@ export function PatientBannerPatientInfo({ patient, renderedFrom }: PatientBanne
           <>
             <span>{age(patient.birthDate)}</span>
             <span className={styles.separator}>&middot;</span>
-            <span>{formatPartialDate(patient.birthDate, { time: false, noToday: true })}</span>
+            <span>{formatBirthDate(patient.birthDate)}</span>
             <span className={styles.separator}>&middot;</span>
           </>
         )}
