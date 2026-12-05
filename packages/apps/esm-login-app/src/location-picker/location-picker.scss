@@ -27,10 +27,14 @@
 .locationPickerContainer {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
+  padding: layout.$spacing-06 0 layout.$spacing-07;
   align-items: center;
   height: 100vh;
+  min-height: 0;
   width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
 .paddedContainer {
@@ -40,10 +44,15 @@
 .locationCard {
   display: flex;
   flex-direction: column;
-  width: 23rem;
+  width: 36rem;
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100vh - 2 * layout.$spacing-05);
+  min-height: 0;
   background-color: $ui-02;
   margin: 0;
   border: 1px solid $ui-03;
+  --omrs-location-picker-list-height: 14rem;
+  transform: translateY(-8px);
 }
 
 .welcomeTitle {
@@ -58,14 +67,39 @@
 }
 
 .footerContainer {
-  padding: layout.$spacing-05 layout.$spacing-06 layout.$spacing-06;
+  padding: layout.$spacing-05 layout.$spacing-06 layout.$spacing-07;
 
   .savePreferenceCheckbox {
     padding-bottom: layout.$spacing-05 !important;
+    width: 100%;
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center;
+
+    :global(.cds--checkbox-wrapper) {
+      display: flex;
+      justify-content: center !important;
+      width: 100%;
+    }
+
+    :global(.cds--checkbox-label) {
+      text-align: center;
+    }
   }
 
   .confirmButton {
     width: 100%;
+    min-width: 10rem;
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center;
+    margin-left: auto;
+    margin-right: auto;
+    text-align: center;
+
+    span {
+      white-space: nowrap;
+    }
   }
 }
 
