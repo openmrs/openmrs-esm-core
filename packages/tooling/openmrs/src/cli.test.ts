@@ -14,6 +14,9 @@ vi.mock('node:child_process');
 vi.mock('./utils');
 
 import { fork, type ChildProcess } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { resolve } from 'node:path';
 import {
   getAvailablePort,
   getImportmapAndRoutes,
@@ -147,14 +150,45 @@ describe('build command', () => {
     expect(assets[0]).toMatch(/^\//);
   });
 
-  it('defaults env to production', async () => {
-    const parsed = await createCli(['build']).parseAsync();
-    expect(parsed.env).toBe('production');
-  });
-
   it('defaults page-title to OpenMRS', async () => {
     const parsed = await createCli(['build']).parseAsync();
     expect(parsed.pageTitle).toBe('OpenMRS');
+  });
+
+  it('parses a numeric page-title as a string', async () => {
+    const parsed = await createCli(['build', '--page-title', '2024']).parseAsync();
+    expect(parsed.pageTitle).toBe('2024');
+  });
+
+  it('passes a favicon URL through as given', async () => {
+    const parsed = await createCli(['build', '--favicon', '/custom.ico']).parseAsync();
+    expect(parsed.favicon).toBe('/custom.ico');
+  });
+
+  it('passes an empty or directory favicon through as given', async () => {
+    expect((await createCli(['build', '--favicon', '']).parseAsync()).favicon).toBe('');
+    expect((await createCli(['build', '--favicon', 'src']).parseAsync()).favicon).toBe('src');
+  });
+
+  it('resolves a favicon that is a local file', async () => {
+    const parsed = await createCli(['build', '--favicon', 'package.json']).parseAsync();
+    expect(parsed.favicon).toBe(resolve(process.cwd(), 'package.json'));
+  });
+
+  it('runs in the directory it was invoked from', async () => {
+    const originalCwd = process.cwd();
+    process.chdir(tmpdir());
+    try {
+      await createCli(['build']).parseAsync();
+      expect(fork).toHaveBeenCalledWith(expect.any(String), [], { cwd: process.cwd() });
+    } finally {
+      process.chdir(originalCwd);
+    }
+  });
+
+  it('defaults env to production and accepts others', async () => {
+    expect((await createCli(['build']).parseAsync()).env).toBe('production');
+    expect((await createCli(['build', '--env', 'development']).parseAsync()).env).toBe('development');
   });
 
   it('defaults fresh to false', async () => {
@@ -240,5 +274,18 @@ describe('start command', () => {
 describe('strict mode', () => {
   it('rejects unknown options', async () => {
     await expect(async () => createCli(['build', '--nonexistent']).parseAsync()).rejects.toThrow(/Unknown argument/);
+  });
+});
+
+describe('build config docs', () => {
+  it('list the `assets` key', () => {
+    const readme = readFileSync(resolve(import.meta.dirname, '..', 'README.md'), 'utf8');
+    const assetRow = readme.split('\n').find((line) => line.startsWith('| `--asset`'));
+    expect(assetRow?.split('|')[2].trim()).toBe('`assets`');
+
+    const cli = readFileSync(resolve(import.meta.dirname, 'cli.ts'), 'utf8');
+    expect(
+      cli.slice(cli.indexOf('The keys used by `build` are'), cli.indexOf('The keys used by `assemble` are')),
+    ).toContain('`assets`');
   });
 });
