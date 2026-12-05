@@ -32,7 +32,7 @@
   display: flex;
   height: layout.$spacing-09;
   align-items: center;
-  padding-left: 4px;
+  padding-inline-start: layout.$spacing-02;
   @include type.type-style('body-compact-01');
 }
 
