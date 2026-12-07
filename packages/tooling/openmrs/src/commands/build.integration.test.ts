@@ -388,4 +388,30 @@ describe('runBuild', () => {
     expect(existsSync(join(target, 'importmap.abc123.json'))).toBe(true);
     expect(existsSync(join(target, 'index.html'))).toBe(true);
   }, 30_000);
+
+  describe('without an importmap or routes option', () => {
+    const originalCwd = process.cwd();
+    afterEach(() => process.chdir(originalCwd));
+
+    it('links the assembled files even when the working directory has files of the same name', async () => {
+      const workingDir = createTempDir();
+      writeFileSync(
+        join(workingDir, 'importmap.json'),
+        JSON.stringify({ imports: { '@openmrs/esm-stray-app': './stray.js' } }),
+      );
+      writeFileSync(
+        join(workingDir, 'routes.registry.json'),
+        JSON.stringify({ routes: { '@openmrs/esm-stray-app': { pages: [] } } }),
+      );
+      process.chdir(workingDir);
+      const target = join(createTempDir(), 'dist');
+
+      await runBuild(defaultArgs({ target }));
+
+      const html = readIndex(target);
+      expect(html).toContain('<script type="systemjs-importmap" src="importmap.json"></script>');
+      expect(html).toContain('<script type="openmrs-routes" src="routes.registry.json"></script>');
+      expect(html).not.toContain('esm-stray-app');
+    }, 30_000);
+  });
 });

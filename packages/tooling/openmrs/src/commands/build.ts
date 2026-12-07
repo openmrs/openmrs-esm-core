@@ -127,7 +127,11 @@ export async function runBuild(args: BuildArgs) {
     configUrls.push(basename(configPath));
   }
 
-  const importMap = await getImportMap(args.importmap || buildConfig.importmap || 'importmap.json');
+  // Unless one is given, link the import map `assemble` writes into the target rather than reading a local file.
+  const importmapPath = args.importmap || buildConfig.importmap;
+  const importMap = importmapPath
+    ? await getImportMap(importmapPath)
+    : { type: 'url' as const, value: 'importmap.json' };
   // if we're supplying a URL importmap and the dist folder exists and the raw importmap file doesn't exist
   // we use the nearest thing. Basically, this is added to support the --hash-importmap assemble option.
   if (importMap.type === 'url') {
@@ -151,7 +155,8 @@ export async function runBuild(args: BuildArgs) {
     }
   }
 
-  const routes = await getRoutes(args.routes || buildConfig.routes || 'routes.registry.json');
+  const routesPath = args.routes || buildConfig.routes;
+  const routes = routesPath ? await getRoutes(routesPath) : { type: 'url' as const, value: 'routes.registry.json' };
   // As above, check for a hashed routes.registry.json if --hash-importmap assmeble option was used
   if (routes.type === 'url') {
     if (
