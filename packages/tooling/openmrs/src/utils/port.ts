@@ -1,6 +1,9 @@
-import { createServer } from 'node:net';
+import { createServer as createHttpServer, type RequestListener, type Server } from 'node:http';
+import { connect, createServer, type Server as NetServer } from 'node:net';
 
 const MAX_PORT = 65535;
+
+const loopbackHosts = ['127.0.0.1', '::1'];
 
 /**
  * Whether a bind error means the host has no loopback address of that family to bind to, as
@@ -34,10 +37,36 @@ function tryBind(port: number, host: string): Promise<'bound' | 'unavailable' | 
   });
 }
 
+/** How long a loopback connection may take before the port counts as in use. */
+const CONNECT_TIMEOUT_MS = 500;
+
 /**
- * Checks if a port is available for use by attempting to bind to it.
- * Checks both IPv4 (127.0.0.1) and IPv6 (::1) to ensure the port is truly available. On hosts
- * without one of those loopback addresses, only the other check applies.
+ * Resolves to whether anything accepts a connection to `port` on `host`. A connection that is neither accepted
+ * nor refused within `CONNECT_TIMEOUT_MS` counts as accepted: something is holding the port, even if it's hung.
+ */
+function acceptsConnections(port: number, host: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = connect(port, host);
+
+    const settle = (accepted: boolean) => {
+      clearTimeout(timer);
+      socket.destroy();
+      resolve(accepted);
+    };
+
+    const timer = setTimeout(() => settle(true), CONNECT_TIMEOUT_MS);
+    socket.once('connect', () => settle(true));
+    socket.once('error', () => settle(false));
+  });
+}
+
+/**
+ * Checks if a port is available for use on both the IPv4 (127.0.0.1) and IPv6 (::1) loopback addresses. On
+ * hosts without one of those loopback addresses, only the other check applies.
+ *
+ * A port counts as in use if it can't be bound or if anything accepts connections on it. Both checks are
+ * needed: a server listening on all interfaces (`0.0.0.0` or `::`), like macOS's AirPlay Receiver on port
+ * 5000, doesn't stop a bind to a single loopback address on every OS, but still answers requests to it.
  * @param port The port number to check
  * @returns A promise that resolves to true if the port is available, false otherwise
  */
@@ -53,7 +82,81 @@ export async function isPortAvailable(port: number): Promise<boolean> {
   }
 
   // A missing address family has nothing on it to collide with, but at least one bind has to work
-  return ipv4 === 'bound' || ipv6 === 'bound';
+  if (ipv4 !== 'bound' && ipv6 !== 'bound') {
+    return false;
+  }
+
+  for (const host of loopbackHosts) {
+    if (await acceptsConnections(port, host)) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/** An HTTP server listening on one or more addresses, as returned by `listenOnHost`. */
+export interface HostServer {
+  /** The HTTP server that handles every connection, whichever address it arrived on. */
+  server: Server;
+  /** Stops listening on every address. Resolves once all of them are closed. */
+  close(): Promise<void>;
+}
+
+function listen(server: NetServer, port: number, host: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, host, () => {
+      server.off('error', reject);
+      resolve();
+    });
+  });
+}
+
+function closeServer(server: NetServer): Promise<void> {
+  return new Promise((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
+}
+
+/**
+ * Serves `handler` on `port`. Given `localhost`, it listens on both the IPv4 and IPv6 loopback addresses,
+ * since a browser may resolve `localhost` to either, and skips one the host doesn't have. Given any other
+ * host, it listens on that host alone.
+ *
+ * Connections on every address go to the one HTTP server, so listeners such as `'upgrade'` only need to be
+ * attached to `server`. Stop serving with `close()` rather than `server.close()`, which leaves the other
+ * addresses listening.
+ * @returns The server, once it is listening on every address.
+ */
+export async function listenOnHost(handler: RequestListener, port: number, host: string): Promise<HostServer> {
+  const hosts = host === 'localhost' ? loopbackHosts : [host];
+  const server = createHttpServer(handler);
+  const listeners: Array<NetServer> = [];
+  const close = async () => {
+    await Promise.all(listeners.map(closeServer));
+  };
+  let lastError: NodeJS.ErrnoException | undefined;
+
+  for (const address of hosts) {
+    // The HTTP server listens on the first address itself, so its request timeouts are enforced
+    const listener = listeners.length === 0 ? server : createServer((socket) => server.emit('connection', socket));
+
+    try {
+      await listen(listener, port, address);
+      listeners.push(listener);
+    } catch (err) {
+      lastError = err as NodeJS.ErrnoException;
+      if (hosts.length === 1 || !isAddressFamilyUnavailable(lastError)) {
+        await close();
+        throw lastError;
+      }
+    }
+  }
+
+  if (listeners.length === 0) {
+    throw lastError;
+  }
+
+  return { server, close };
 }
 
 /**

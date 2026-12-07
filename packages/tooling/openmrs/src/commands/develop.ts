@@ -4,7 +4,14 @@ import { createProxyMiddleware } from 'http-proxy-middleware';
 import { basename, resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { type ImportmapDeclaration, type RoutesDeclaration, logInfo, logWarn, removeTrailingSlash } from '../utils';
+import {
+  type ImportmapDeclaration,
+  type RoutesDeclaration,
+  listenOnHost,
+  logInfo,
+  logWarn,
+  removeTrailingSlash,
+} from '../utils';
 
 export interface DevelopArgs {
   port: number;
@@ -142,26 +149,25 @@ export async function runDevelop(args: DevelopArgs, signal?: AbortSignal) {
     ),
   );
 
-  const server = app.listen(port, host, () => {
-    logInfo(`Listening at http://${host}:${port}`);
-    logInfo(`SPA available at ${pageUrl}`);
+  const { close } = await listenOnHost(app, port, host);
+  signal?.addEventListener('abort', () => close());
 
-    if (open) {
-      import('open').then(({ default: open }) => {
-        setTimeout(
-          () =>
-            open(pageUrl, { wait: false }).catch(() => {
-              logWarn(
-                `Unable to open "${pageUrl}" in browser. If you are running in a headless environment, please do not use the --open flag.`,
-              );
-            }),
-          2000,
-        );
-      });
-    }
-  });
+  logInfo(`Listening at http://${host}:${port}`);
+  logInfo(`SPA available at ${pageUrl}`);
 
-  signal?.addEventListener('abort', () => server.close());
+  if (open) {
+    import('open').then(({ default: open }) => {
+      setTimeout(
+        () =>
+          open(pageUrl, { wait: false }).catch(() => {
+            logWarn(
+              `Unable to open "${pageUrl}" in browser. If you are running in a headless environment, please do not use the --open flag.`,
+            );
+          }),
+        2000,
+      );
+    });
+  }
 
   // Keep the promise pending so the runner process doesn't exit
   return new Promise<void>(() => {});
