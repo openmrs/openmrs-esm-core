@@ -1,5 +1,8 @@
 ---
 '@openmrs/esm-app-shell': major
+'@openmrs/esm-navigation': patch
+'@openmrs/esm-react-utils': patch
+'@openmrs/esm-styleguide': patch
 openmrs: major
 ---
 
