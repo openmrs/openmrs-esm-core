@@ -149,11 +149,12 @@ export interface WorklistProps extends WorklistTileContentProps {
 /**
  * Renders one worklist in the view given by its {@link WorklistState}: as a {@link WorklistTile} that
  * links to the list, as a {@link WorklistTile} that chooses it, or as the list itself. An extension
- * that adds a worklist to a page renders this with the state the page passes it.
+ * that adds a worklist to a page receives the page's {@link WorklistState} as its props, and renders
+ * this with them as `state`.
  *
  * @example
  * ```tsx
- *   export function OverdueWorklist({ state }: { state: WorklistState }) {
+ *   export function OverdueWorklist(state: WorklistState) {
  *     const { count, error } = useOverduePatients();
  *     return (
  *       <Worklist
