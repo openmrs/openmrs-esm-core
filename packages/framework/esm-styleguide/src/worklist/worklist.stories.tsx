@@ -83,8 +83,15 @@ export const UnselectedChoice: Story = {
 
 const lists = [
   { id: 'lost', title: 'Lost to follow-up', count: 12, status: 'critical' as const },
-  { id: 'review', title: 'Review due', count: 4, status: 'warning' as const },
+  {
+    id: 'review',
+    title: 'Review due',
+    count: 4,
+    status: 'warning' as const,
+    description: 'Seen more than six months ago',
+  },
   { id: 'new', title: 'New referrals', count: 0, status: 'neutral' as const },
+  { id: 'results', title: 'Results to review', count: 3, status: 'neutral' as const },
 ];
 
 function WorklistsPage() {
@@ -92,13 +99,21 @@ function WorklistsPage() {
   const chosenList = lists.find((list) => list.id === chosen) ?? lists[0];
   return (
     <div style={{ display: 'grid', gap: '1rem' }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 12rem))', gap: '0.5rem' }}>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(3, minmax(0, 12rem))',
+          gridAutoRows: '1fr',
+          gap: '0.5rem',
+        }}
+      >
         {lists.map((list) => (
           <Worklist
             key={list.id}
             state={{ view: 'choice', selected: list.id === chosen, onSelect: () => setChosen(list.id) }}
             title={list.title}
             count={list.count}
+            description={list.description}
             status={list.status}
           />
         ))}
