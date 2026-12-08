@@ -108,6 +108,7 @@ jobs:
           path: ${{ runner.temp }}/api-docs
 
       - name: Replace docs tree
+        id: docs
         env:
           ARTIFACT_DIR: ${{ runner.temp }}/api-docs
         run: |
@@ -116,8 +117,15 @@ jobs:
           rm -rf "${docs_dir}"
           mkdir -p "${docs_dir}"
           cp -a "${ARTIFACT_DIR}/." "${docs_dir}/"
+          git add "${docs_dir}"
+          if git diff --cached --quiet; then
+            echo "API docs are current"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Mint app token
+        if: steps.docs.outputs.changed == 'true'
         id: app-token
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
