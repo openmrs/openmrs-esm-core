@@ -126,6 +126,7 @@ export const coreTranslations = {
   unknown: 'Unknown',
   viewSetupProgress: 'View setup progress',
   waitingForServer: 'Waiting for the server',
+  worklistCouldNotLoad: 'Could not load this list',
   yearAbbreviation: 'yr',
   yearsAbbreviation: 'yrs',
 };
