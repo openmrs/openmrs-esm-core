@@ -7,57 +7,68 @@ import { CardHeader } from '../cards';
 import styles from './worklist.module.scss';
 
 /**
- * How a page asks a worklist to show itself.
+ * The state a page passes to a {@link Worklist}, telling it which view to render:
  *
- * - `tile`: a tile that links to the list, for example on a home page. `to` is the link.
- * - `choice`: a tile that chooses the list on a page of worklists. `selected` says whether it is the
- *   chosen one, and `onSelect` chooses it.
- * - `list`: the list itself, shown below the choices once it is chosen.
+ * - `tile`: a tile that links to the list, for example on a home page.
+ * - `choice`: a tile that chooses the list, on a page that shows several worklists.
+ * - `list`: the list itself, shown once its tile has been chosen.
  *
- * A page that shows worklists from an extension slot passes this as each extension's `state`, which
- * the extension receives as its props. A choice differs for each worklist, so the page renders each
- * one with its own `<Extension state={...} />` inside the slot.
+ * A page that gets its worklists from an extension slot passes this as each extension's `state`, and
+ * the extension receives it as props. Since each choice tile needs its own `selected` and `onSelect`,
+ * the page renders each extension with its own `state`.
+ *
+ * @example
+ * ```tsx
+ *   <ExtensionSlot name="worklists-slot">
+ *     {(extension) => (
+ *       <Extension
+ *         state={{
+ *           view: 'choice',
+ *           selected: extension.id === chosenId,
+ *           onSelect: () => setChosenId(extension.id),
+ *         }}
+ *       />
+ *     )}
+ *   </ExtensionSlot>
+ * ```
  */
 export type WorklistState =
   | {
       view: 'tile';
-      /** Where the tile links to. Accepts the same templates as {@link ConfigurableLink}. */
+      /** The target path or URL of the tile. Supports interpolation. See {@link ConfigurableLink} */
       to: string;
     }
   | {
       view: 'choice';
-      /** Whether this is the list currently chosen. */
+      /** Whether this list is the one currently chosen */
       selected?: boolean;
-      /** Chooses this list. */
+      /** A callback to be called when the tile is chosen */
       onSelect: () => void;
     }
   | { view: 'list' };
 
 /**
- * How urgent a worklist is, shown as the colour of its tile: `critical` for patients at risk,
- * `warning` for care that is due, and `neutral` for anything else. The colour is not read out, so the
- * title and description must say what the list holds without it.
+ * How urgent a worklist is, shown as the colour of the top border of its tile. Use `critical` for
+ * patients at risk, `warning` for care that is due, and `neutral` for anything else. The colour is
+ * not read out by screen readers, so the title should say what the list holds on its own.
  */
 export type WorklistStatus = 'critical' | 'warning' | 'neutral';
 
 interface WorklistTileContentProps {
   /** The name of the list. This must be a pre-translated string. */
   title: string;
-  /** How many patients are on the list. Leave it undefined while it loads, and a skeleton shows instead. */
+  /** The number of patients on the list. While it is undefined, a loading skeleton is shown in its place. */
   count?: number;
-  /** One line saying what the list holds. This must be a pre-translated string. */
+  /** An optional line describing what the list holds. This must be a pre-translated string. */
   description?: string;
-  /** The tile's colour. Defaults to `neutral`. */
+  /** How urgent the list is. Defaults to `neutral`. */
   status?: WorklistStatus;
-  /**
-   * Set when the list could not be loaded. The tile then shows a dash in place of the count, which
-   * screen readers announce as "Could not load this list".
-   */
+  /** The error from loading the list, if any. When set, a dash is shown in place of the count. */
   error?: unknown;
 }
 
 interface WorklistLinkTileProps extends WorklistTileContentProps {
-  /** Where the tile links to. Accepts the same templates as {@link ConfigurableLink}. */
+  /** The target path or URL of the tile. Supports interpolation. See {@link ConfigurableLink} */
   to: string;
   selected?: never;
   onSelect?: never;
@@ -65,18 +76,28 @@ interface WorklistLinkTileProps extends WorklistTileContentProps {
 
 interface WorklistChoiceTileProps extends WorklistTileContentProps {
   to?: never;
-  /** Whether this is the list currently chosen. */
+  /** Whether this list is the one currently chosen */
   selected?: boolean;
-  /** Called when the tile is chosen, by a click or from the keyboard. */
+  /** A callback to be called when the tile is chosen */
   onSelect: () => void;
 }
 
 export type WorklistTileProps = WorklistLinkTileProps | WorklistChoiceTileProps;
 
 /**
- * A tile for one worklist: its count, its name and what it holds, coloured by how urgent it is.
- * Given `to`, the tile is a link to the list. Given `onSelect`, it is a button that chooses the
- * list, pressed while `selected`.
+ * A tile that shows a worklist's name and the number of patients on it. It can be used in two ways:
+ *
+ * 1. With `to`, as a link to the list, for example on a home page:
+ * @example
+ * ```tsx
+ *   <WorklistTile title="Overdue" count={12} status="critical" to="${openmrsSpaBase}/worklists/overdue" />
+ * ```
+ *
+ * 2. With `onSelect`, as a button that chooses the list on a page that shows several worklists:
+ * @example
+ * ```tsx
+ *   <WorklistTile title="Overdue" count={12} selected={chosen === 'overdue'} onSelect={() => setChosen('overdue')} />
+ * ```
  */
 export function WorklistTile({ title, count, description, status = 'neutral', error, ...action }: WorklistTileProps) {
   const className = classNames(styles.tile, styles[status], { [styles.selected]: action.selected });
@@ -119,16 +140,33 @@ export function WorklistTile({ title, count, description, status = 'neutral', er
 }
 
 export interface WorklistProps extends WorklistTileContentProps {
-  /** How to show the worklist, as given by the page showing it. */
+  /** The view to render, as passed by the page showing the worklist */
   state: WorklistState;
-  /** The list itself. It is rendered only in the `list` view, where the tile's props are not used. */
+  /** The list itself, rendered only in the `list` view. The tile props are not used in that view. */
   list?: React.ReactNode;
 }
 
 /**
- * One worklist, shown in the view its page asks for: a tile linking to it, a tile that chooses it,
- * or its list. An extension that adds a worklist to a page renders this with the state the page
- * passes it.
+ * Renders one worklist in the view given by its {@link WorklistState}: as a {@link WorklistTile} that
+ * links to the list, as a {@link WorklistTile} that chooses it, or as the list itself. An extension
+ * that adds a worklist to a page renders this with the state the page passes it.
+ *
+ * @example
+ * ```tsx
+ *   export function OverdueWorklist({ state }: { state: WorklistState }) {
+ *     const { count, error } = useOverduePatients();
+ *     return (
+ *       <Worklist
+ *         state={state}
+ *         title={t('overdue', 'Overdue')}
+ *         count={count}
+ *         error={error}
+ *         status="critical"
+ *         list={<OverduePatientsTable />}
+ *       />
+ *     );
+ *   }
+ * ```
  */
 export function Worklist({ state, list, ...tile }: WorklistProps) {
   if (state.view === 'list') {
@@ -143,13 +181,16 @@ export function Worklist({ state, list, ...tile }: WorklistProps) {
 export interface WorklistSectionProps {
   /** The name of the list. This must be a pre-translated string. */
   title: string;
-  /** Anything to show beside the title, such as a download button. */
+  /** Optional content to show beside the title, such as a download button */
   actions?: React.ReactNode;
-  /** The list's content. */
+  /** The contents of the list */
   children: React.ReactNode;
 }
 
-/** A worklist's list as shown on its page: its title, any actions beside it, then its content. */
+/**
+ * Re-usable section for showing a worklist's list on a page, with a {@link CardHeader} holding its title
+ * and any actions above the list.
+ */
 export function WorklistSection({ title, actions, children }: WorklistSectionProps) {
   return (
     <section className={styles.section} aria-label={title}>
