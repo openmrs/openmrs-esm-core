@@ -1,3 +1,4 @@
+/** @module @category UI */
 import React from 'react';
 import classNames from 'classnames';
 import { ConfigurableLink } from '@openmrs/esm-react-utils';

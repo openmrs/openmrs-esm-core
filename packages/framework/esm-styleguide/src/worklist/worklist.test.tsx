@@ -30,9 +30,11 @@ describe('WorklistTile', () => {
   });
 
   it('shows a skeleton and no number while the count is loading', () => {
-    render(<WorklistTile title="Overdue" to="/x" />);
+    const { container } = render(<WorklistTile title="Overdue" to="/x" />);
 
     expect(screen.getByRole('link', { name: 'Loading Overdue' })).toBeInTheDocument();
+    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
+    expect(container.querySelector('.cds--skeleton__text')).toBeInTheDocument();
     expect(screen.queryByText(/\d/)).not.toBeInTheDocument();
   });
 
