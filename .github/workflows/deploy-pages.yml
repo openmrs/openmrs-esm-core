@@ -46,7 +46,8 @@ jobs:
           STORYBOOK_BASE_PATH: /${{ github.event.repository.name }}/storybook/
 
       # Called directly rather than through `turbo run document`, whose
-      # `^build` dependency would build every framework package first.
+      # inputs don't include the TypeDoc config, so a cache hit could skip
+      # regeneration.
       - name: Generate API docs
         run: |
           yarn workspace @openmrs/typedoc-plugin-file-categories build
