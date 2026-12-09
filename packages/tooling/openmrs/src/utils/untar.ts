@@ -1,4 +1,4 @@
-import { entries } from 'tar';
+import { TarReader } from 'tar';
 import { posix } from 'node:path';
 
 export interface PackageFiles {
@@ -6,9 +6,9 @@ export interface PackageFiles {
 }
 
 /**
- * The total size of the files in an archive we refuse to read past, which is orders of magnitude
- * above any real frontend module. A small tarball can expand to an arbitrarily large one, and every
- * entry we read is held in memory.
+ * The decompressed size we refuse to read past, which is orders of magnitude above any real
+ * frontend module. A small tarball can expand to an arbitrarily large one, and every entry we read
+ * is held in memory.
  */
 const maxUncompressedSize = 512 * 1024 * 1024;
 
@@ -39,7 +39,7 @@ function normalizeEntryPath(rawPath: string): string {
 
 /**
  * Reads a gzipped tarball into a map of its file contents, keyed by the path of each entry relative
- * to the root of the archive. Rejects if the archive is damaged, if its files add up to more than
+ * to the root of the archive. Rejects if the archive is damaged, if it expands to more than
  * `maxSize` bytes, if it decompresses to more than 1000 times its compressed size, or if any entry
  * is named in a way that would place it outside the archive root.
  *
@@ -47,7 +47,7 @@ function normalizeEntryPath(rawPath: string): string {
  * content.
  *
  * @param input The gzipped tarball to read
- * @param maxSize The total size of the files in the archive to stop reading at
+ * @param maxSize The decompressed size to stop reading at
  * @returns The contents of the archive, keyed by path
  */
 export async function untar(
@@ -55,20 +55,19 @@ export async function untar(
   maxSize: number = maxUncompressedSize,
 ): Promise<PackageFiles> {
   const files: PackageFiles = {};
-  let total = 0;
 
   // every warning the parser raises means the archive is malformed or damaged; without strict a
   // tarball truncated mid-entry reads as a short file with no error at all
-  for await (const entry of entries(input, { strict: true })) {
-    const path = normalizeEntryPath(entry.path);
+  const reader = new TarReader(input, { strict: true });
 
-    // strict parsing fails on a body shorter than its header claims, so the header size is safe to
-    // check before the body is read
-    total += entry.size;
-    if (total > maxSize) {
+  for await (const entry of reader) {
+    // the parser's offset counts every byte read so far, headers and PAX records included, so
+    // entries that are all header and no body still use up the budget
+    if (reader.parser.offset + entry.size > maxSize) {
       throw new Error(`Refusing to read an archive that expands to more than ${maxSize} bytes.`);
     }
 
+    const path = normalizeEntryPath(entry.path);
     const content = await entry.bytes();
     files[path] = Buffer.from(content.buffer, content.byteOffset, content.byteLength);
   }

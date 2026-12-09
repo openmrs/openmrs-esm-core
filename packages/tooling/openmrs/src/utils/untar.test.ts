@@ -142,6 +142,14 @@ describe('untar', () => {
     await expect(untar(Readable.from(tgz), 4096)).rejects.toThrow(/expands to more than 4096 bytes/);
   });
 
+  it('counts entry headers toward the size limit', async () => {
+    // every entry is header only, so the contents alone never reach the limit
+    const emptyFiles = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`empty-${i}.js`, '']));
+    const tgz = await createTarGz(emptyFiles);
+
+    await expect(untar(Readable.from(tgz), 4096)).rejects.toThrow(/expands to more than 4096 bytes/);
+  });
+
   it('rejects entries whose path escapes the archive root', async () => {
     const tgz = createTarGzWithRawNames({ 'package/dist/../../../../evil.js': 'pwned' });
 
