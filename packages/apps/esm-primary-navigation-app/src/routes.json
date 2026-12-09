@@ -54,6 +54,18 @@
       "offline": true
     },
     {
+      "name": "worklists",
+      "component": "worklists",
+      "online": true,
+      "offline": true
+    },
+    {
+      "name": "worklist-tiles",
+      "component": "worklistTiles",
+      "online": true,
+      "offline": true
+    },
+    {
       "name": "user-menu-button",
       "component": "userMenuButton",
       "online": true,
