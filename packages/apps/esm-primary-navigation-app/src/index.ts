@@ -14,6 +14,8 @@ import changeLanguageLinkComponent from './components/change-language/change-lan
 import { NavGroup, navGroupConfigSchema } from './components/nav-group/nav-group.component';
 import { dashboardConfigSchema } from './components/dashboard/dashboard.component';
 import genericLinkComponent, { genericLinkConfigSchema } from './components/generic-link/generic-link.component';
+import { worklistsConfigSchema } from './components/worklists/worklists.component';
+import { worklistTilesConfigSchema } from './components/worklists/worklist-tiles.component';
 import UserMenuButton from './components/navbar/user-menu-button.component';
 import AppMenuButton from './components/navbar/app-menu-button.component';
 
@@ -29,6 +31,8 @@ export function startupApp() {
   defineExtensionConfigSchema('link', genericLinkConfigSchema);
   defineExtensionConfigSchema('nav-group', navGroupConfigSchema);
   defineExtensionConfigSchema('dashboard', dashboardConfigSchema);
+  defineExtensionConfigSchema('worklists', worklistsConfigSchema);
+  defineExtensionConfigSchema('worklist-tiles', worklistTilesConfigSchema);
 }
 
 export const root = getSyncLifecycle(primaryNavRootComponent, options);
@@ -66,3 +70,10 @@ export const linkComponent = getSyncLifecycle(genericLinkComponent, {
 export const navGroup = getSyncLifecycle(NavGroup, options);
 
 export const dashboard = getAsyncLifecycle(() => import('./components/dashboard/dashboard.component'), options);
+
+export const worklists = getAsyncLifecycle(() => import('./components/worklists/worklists.component'), options);
+
+export const worklistTiles = getAsyncLifecycle(
+  () => import('./components/worklists/worklist-tiles.component'),
+  options,
+);
