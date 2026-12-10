@@ -129,10 +129,10 @@ describe('the worklists extensions', () => {
       placeLists(twoLists, page);
       renderHomeSlot();
 
-      expect(await screen.findByText('Clinic worklists')).toBeInTheDocument();
       expect(await screen.findByRole('button', { name: /Overdue/ })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByText('Clinic worklists')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Referred/ })).toHaveAttribute('aria-pressed', 'false');
-      expect(screen.getByText('The patients on Overdue')).toBeInTheDocument();
+      expect(await screen.findByText('The patients on Overdue')).toBeInTheDocument();
       expect(screen.queryByText('The patients on Referred')).not.toBeInTheDocument();
     });
 
@@ -277,11 +277,11 @@ describe('the worklists extensions', () => {
       placeLists(twoLists, tiles());
       renderHomeSlot();
 
-      expect(await screen.findByText('Clinic worklists')).toBeInTheDocument();
       expect(await screen.findByRole('link', { name: /Referred/ })).toHaveAttribute(
         'href',
         '/openmrs/spa/home/worklists?list=clinic-list%23referred',
       );
+      expect(screen.getByText('Clinic worklists')).toBeInTheDocument();
       expect(await screen.findByRole('link', { name: /Overdue/ })).toHaveAttribute(
         'href',
         '/openmrs/spa/home/worklists?list=clinic-list%23overdue',
