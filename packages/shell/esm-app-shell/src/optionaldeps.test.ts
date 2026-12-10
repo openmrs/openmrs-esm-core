@@ -5,9 +5,9 @@ import { setupOptionalDependencies } from './optionaldeps';
 const { mockOpenmrsFetch } = vi.hoisted(() => ({ mockOpenmrsFetch: vi.fn() }));
 
 // openmrsFetchAll is the real implementation, so these tests exercise following the module list's next links.
-vi.mock('../../../framework/esm-api/src/openmrs-fetch', () => ({
+vi.mock('../../../framework/esm-api/src/openmrs-fetch', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../framework/esm-api/src/openmrs-fetch')>()),
   openmrsFetch: mockOpenmrsFetch,
-  makeUrl: (path: string) => window.openmrsBase + path,
 }));
 
 vi.mock('@openmrs/esm-framework/src/internal', async () => ({

@@ -39,7 +39,6 @@ export function setupOptionalDependencies() {
   }, new Map());
 
   if (optionalDependencyFlags.size > 0) {
-    // The module list is paged, so fetch every page; a module on a later page would otherwise never get its flag.
     openmrsFetchAll<{ uuid: string; version: string }>(`${restBaseUrl}/module?v=custom:(uuid,version)`)
       .then((response) => {
         (response.data.results ?? []).forEach((backendModule) => {
