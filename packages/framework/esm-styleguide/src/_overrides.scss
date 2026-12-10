@@ -28,6 +28,27 @@
   fill: white;
 }
 
+// The header actions and panels sit on the dark brand colours, so their focus rings are white, as in Carbon's dark themes.
+// The patient search field and results also render inside the header, on light backgrounds, so they keep the default.
+.cds--header__action,
+.cds--header-panel {
+  --cds-focus: white;
+}
+
+// Carbon's light theme wrappers and charts set the focus token back to Carbon's blue, so set it again for them.
+.cds--white,
+.cds--g10,
+.cds--chart-holder,
+.cds--chart-holder[data-carbon-theme='g10'] {
+  --cds-focus: var(--brand-03);
+}
+
+// Header actions are icon buttons, so the tooltip button styles add a 2px outline outside the button.
+// Draw it inside instead, so the viewport edge and neighbouring actions don't clip it.
+.cds--header__action:focus {
+  outline-offset: -2px;
+}
+
 .cds--header-panel--expanded {
   border-left: none;
   border-right: none;
@@ -43,11 +64,13 @@
   z-index: 0;
 }
 
-/* Tooltip */
-.cds--tooltip--definition .cds--tooltip__trigger {
-  border-bottom: none;
+a.cds--side-nav__link[aria-current='page']::before,
+a.cds--side-nav__link--current::before,
+.cds--side-nav__item--active .cds--side-nav__submenu[aria-expanded='false']::before {
+  background-color: var(--brand-01);
 }
 
+/* Tooltip */
 /* Tooltips presently have a higher stacking context than modals, which leads to tooltip buttons rendering above modal content */
 .cds--body--with-modal-open .cds--tooltip {
   z-index: 0;
@@ -123,7 +146,10 @@
 
     &::after {
       background-color: colors.$blue-10;
-      box-shadow: none !important;
+    }
+
+    &:not(:focus-visible)::after {
+      box-shadow: none;
     }
 
     &::before {
@@ -194,21 +220,16 @@
 }
 
 /* Tabs */
-.cds--tabs--scrollable .cds--tabs--scrollable__nav-item--selected .cds--tabs--scrollable__nav-link,
-.cds--tabs--scrollable .cds--tabs--scrollable__nav-item--selected .cds--tabs--scrollable__nav-link:active,
-.cds--tabs--scrollable .cds--tabs--scrollable__nav-item--selected .cds--tabs--scrollable__nav-link:focus {
-  border-bottom: 2px solid var(--brand-03);
+.cds--tabs .cds--tabs__nav-item--selected {
+  border-block-end-color: var(--brand-03);
 }
 
-.cds--tabs--scrollable.cds--tabs--scrollable--container
-  .cds--tabs--scrollable__nav-item--selected
-  .cds--tabs--scrollable__nav-link {
+.cds--tabs.cds--tabs--contained .cds--tabs__nav-item.cds--tabs__nav-item--selected {
   box-shadow: inset 0 2px 0 0 var(--brand-03);
 }
 
-.cds--tabs--scrollable .cds--tabs--scrollable__nav-link:active,
-.cds--tabs--scrollable .cds--tabs--scrollable__nav-link:focus {
-  outline: 2px solid var(--brand-03);
+.cds--tabs.cds--tabs--vertical .cds--tabs__nav-item.cds--tabs__nav-item--selected {
+  box-shadow: inset 3px 0 0 0 var(--brand-03);
 }
 
 /* DataTables */
@@ -223,11 +244,6 @@
 .cds--data-table-container {
   background: $ui-02;
   position: relative;
-}
-
-.cds--table-toolbar {
-  position: absolute;
-  top: 2px;
 }
 
 .cds--data-table-header {
@@ -252,40 +268,49 @@
 }
 
 /* Alternate background and border colors for zebra styled table rows */
+// Hovered and selected rows are left to Carbon, which paints them on the row (or, for
+// expandable rows, on the cells). Opaque cell backgrounds here would hide that feedback.
 
 // Datatables without expansion
-.cds--data-table--zebra tbody tr:not(.cds--parent-row):nth-child(odd) td {
+.cds--data-table--zebra tbody tr:not(.cds--parent-row, :hover, .cds--data-table--selected):nth-child(odd) td {
   background-color: $ui-02;
   border-bottom: 1px solid $ui-03;
 }
 
-.cds--data-table--zebra tbody tr:not(.cds--parent-row):nth-child(2n) td {
+.cds--data-table--zebra tbody tr:not(.cds--parent-row, :hover, .cds--data-table--selected):nth-child(2n) td {
   background-color: $ui-01;
   border-bottom: 1px solid $ui-03;
   border-top: 1px solid $ui-03;
 }
 
 // Datatables with expansion
-.cds--data-table--zebra tbody tr[data-parent-row]:nth-child(4n + 1) td {
+.cds--data-table--zebra
+  tbody
+  tr[data-parent-row]:not(:hover, .cds--data-table--selected, .cds--expandable-row--hover):nth-child(4n + 1)
+  td {
   background-color: $ui-02;
   border-bottom: 1px solid $ui-03;
   border-top: 1px solid $ui-03;
 }
 
-.cds--data-table--zebra tbody tr[data-parent-row]:nth-child(4n + 3) td {
+.cds--data-table--zebra
+  tbody
+  tr[data-parent-row]:not(:hover, .cds--data-table--selected, .cds--expandable-row--hover):nth-child(4n + 3)
+  td {
   background-color: $ui-01;
   border-bottom: 1px solid $ui-03;
 }
 
 /* Buttons */
 // Carbon builds the CodeSnippet copy button as a primary button and then repaints it with a
-// layer background, so exclude it here. The zero-specificity :where() keeps these selectors
-// at (0,1,0) so Carbon's disabled button styles still win.
+// layer background, so exclude it here. Carbon also styles the tertiary action button in
+// actionable notifications in blue, so exclude that too. The zero-specificity :where() keeps
+// these selectors at (0,1,0) so Carbon's disabled button styles still win.
 .cds--btn--primary:not(:where(.cds--copy-btn)),
 .cds--btn--primary:not(:where(.cds--copy-btn)):active,
-.cds--btn--tertiary:hover,
-.cds--btn--tertiary:active,
-.cds--btn--tertiary:focus {
+.cds--btn--tertiary:not(:where(.cds--actionable-notification__action-button)):hover,
+.cds--btn--tertiary:not(:where(.cds--actionable-notification__action-button)):active,
+.cds--btn--tertiary:not(:where(.cds--actionable-notification__action-button)):focus {
   @include brand-03(background-color);
 }
 
@@ -293,19 +318,14 @@
   @include brand-02(background-color);
 }
 
-.cds--btn--tertiary {
+.cds--btn--tertiary:not(:where(.cds--actionable-notification__action-button)) {
   @include brand-03(color);
-}
-
-.cds--btn--tertiary,
-.cds--btn--primary:not(:where(.cds--copy-btn)):focus,
-.cds--btn--tertiary:focus {
   @include brand-03(border-color);
 }
 
-.cds--btn--tertiary:hover,
-.cds--btn--tertiary:active,
-.cds--btn--tertiary:focus {
+.cds--btn--tertiary:not(:where(.cds--actionable-notification__action-button)):hover,
+.cds--btn--tertiary:not(:where(.cds--actionable-notification__action-button)):active,
+.cds--btn--tertiary:not(:where(.cds--actionable-notification__action-button)):focus {
   color: $ui-02;
 }
 
@@ -318,9 +338,7 @@
 .cds--overflow-menu--flip {
   &.cds--overflow-menu-options {
     background-color: $openmrs-background-grey;
-    left: -6.025rem;
     min-width: 12.5rem;
-    top: layout.$spacing-09;
   }
 }
 
@@ -350,11 +368,6 @@
   &::after {
     @include brand-03(background-color);
   }
-}
-
-.cds--pagination-nav__page .cds--pagination-nav__page--active,
-.cds--pagination-nav__page:focus {
-  outline: 2px solid var(--brand-03);
 }
 
 /* Data table overflow menu */
@@ -436,15 +449,6 @@
 
 /* RTL overrides */
 html[dir='rtl'] {
-  .cds--header {
-    & > a:first-child {
-      & > div {
-        margin-left: 0;
-        margin-right: layout.$spacing-05;
-      }
-    }
-  }
-
   .cds--header__name {
     padding-inline: layout.$spacing-05 layout.$spacing-07;
   }
@@ -455,8 +459,6 @@ html[dir='rtl'] {
   }
 
   .cds--btn--tertiary {
-    padding: calc(0.875rem - 3px) 15px calc(0.875rem - 3px) 63px;
-
     svg {
       left: layout.$spacing-05;
       right: unset;
@@ -490,8 +492,6 @@ html[dir='rtl'] {
   }
 
   .cds--btn--primary {
-    padding: calc(0.875rem - 3px) 15px calc(0.875rem - 3px) 63px;
-
     svg {
       left: layout.$spacing-05;
       right: unset;
@@ -499,17 +499,9 @@ html[dir='rtl'] {
     }
   }
 
-  .cds--btn--primary.cds--btn--icon-only {
-    padding: unset;
-  }
-
   .cds--accordion__heading {
     & > svg {
       margin: 2px 0 0 layout.$spacing-05;
-    }
-
-    p {
-      text-align: right;
     }
   }
 
@@ -690,21 +682,6 @@ html[dir='rtl'] {
     border-left: unset !important;
   }
 
-  .omrs-breakpoint-gt-tablet {
-    main {
-      & > section {
-        margin-left: unset;
-        margin-right: var(--omrs-sidenav-width);
-
-        nav {
-          left: calc(100vw - var(--omrs-sidenav-width));
-          border-left: 1px solid #e0e0e0;
-          border-right: unset;
-        }
-      }
-    }
-  }
-
   .omrs-breakpoint-lt-desktop {
     .cds--side-nav {
       left: unset !important;
@@ -758,13 +735,6 @@ html[dir='rtl'] {
       min-width: unset;
     }
   }
-}
-
-// This is to override the green border and background color which we apply to tertiary buttons. Since this in the Notification carbon uses blue.
-.cds--actionable-notification__action-button.cds--btn--tertiary {
-  background-color: transparent;
-  border: 1px solid #0f62fe;
-  color: #0f62fe;
 }
 
 .omrs-icon {

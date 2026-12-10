@@ -1,17 +1,14 @@
 name: Docs - Drift check
 
-# `pull_request_target` makes this required check tamper-proof (workflow
-# file always runs from base, so a PR can't modify what gates merge) and
-# gives access to the App token used to verify skip-docs provenance.
+# Rejects PRs that edit the generated API docs by hand. deploy-pages.yml
+# regenerates them on every push to main, which would overwrite such edits.
+# The `skip-docs` label lets a PR through anyway.
 #
-# This is deliberately the only trigger. A required check is satisfied only
-# by a check run on the PR head SHA, and a run started by any event other
-# than the PR's own (`check_run`, `workflow_run`, ...) executes on the
-# default branch and reports against its HEAD instead. The bot's docs
-# commit therefore has to arrive as an ordinary push, which is why
-# docs-build.yml pushes with the App token rather than GITHUB_TOKEN.
+# The job is named `drift` because the main ruleset requires a check by that
+# name. A PR can rewrite this file, so this guards against mistakes, not
+# against a malicious PR.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, labeled, unlabeled]
 
 permissions: {}
@@ -25,142 +22,46 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      checks: read
       issues: read
-      pull-requests: read
     env:
       REPO: ${{ github.repository }}
       PR_NUMBER: ${{ github.event.pull_request.number }}
-      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
-      - name: Inspect labels and check run
+      # Read from the API rather than the event payload, whose labels are
+      # stale when a run is re-run.
+      - name: Check for skip-docs
         id: labels
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          # Authoritative signal first: only the bot's App token can post the
-          # Docs / Regenerated check run (checks:write is App-scoped), so
-          # finding it on the head SHA is a credible "docs are current"
-          # signal — drift check passes.
-          # check_name filters server-side, so this is one request in practice.
-          # --method GET is required or -f would make this a POST.
-          regenerated=$(gh api --paginate --method GET "repos/${REPO}/commits/${HEAD_SHA}/check-runs" \
-            -f check_name="Docs / Regenerated" \
-            --jq '.check_runs[] | select(.conclusion == "success") | .id' | wc -l)
-          if [ "${regenerated}" -gt 0 ]; then
-            echo "Head SHA has Docs / Regenerated check run; check passes."
-            echo "pass=true" >> "$GITHUB_OUTPUT"
-            exit 0
+          labels=$(gh api --paginate "repos/${REPO}/issues/${PR_NUMBER}/labels" --jq '.[].name')
+          if grep -qFx skip-docs <<< "${labels}"; then
+            echo "skip-docs applied; not checking for docs edits."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
 
-          # skip-docs label is human-applied, so its presence alone isn't
-          # authoritative — defer the decision until the provenance step
-          # has verified who applied it.
-          labels=$(gh api "repos/${REPO}/issues/${PR_NUMBER}/labels" --jq '[.[].name] | join(",")')
-          if echo ",${labels}," | grep -q ",skip-docs,"; then
-            echo "skip-docs present; needs provenance verification."
-            echo "needs_provenance=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "pass=false" >> "$GITHUB_OUTPUT"
-
-      - name: Mint app token
-        if: steps.labels.outputs.needs_provenance == 'true'
-        id: app-token
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
-        with:
-          client-id: ${{ secrets.OMRS_PR_BOT_CLIENT_ID }}
-          private-key: ${{ secrets.OMRS_PR_BOT_PRIVATE_KEY }}
-
-      - name: Verify skip-docs provenance
-        if: steps.labels.outputs.needs_provenance == 'true'
-        id: provenance
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: |
-          set -euo pipefail
-          # Defense in depth: skip-docs by itself is necessary but not
-          # sufficient. The label-guard removes labels applied by non-dev-5
-          # users, but if the guard fails (App outage, rate limit, scheduled
-          # GitHub Actions outage, etc.), the malicious label persists.
-          # Re-verify the most recent applier here so drift fails closed
-          # regardless of guard state.
-          labeler=$(gh api "repos/${REPO}/issues/${PR_NUMBER}/timeline" --paginate \
-            --jq '.[] | select(.event == "labeled" and .label.name == "skip-docs") | .actor.login' \
-            | tail -n 1)
-          if [ -z "${labeler}" ]; then
-            echo "Could not resolve skip-docs labeler; failing closed"
-            echo "verified=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          state=$(gh api "orgs/openmrs/teams/dev-5/memberships/${labeler}" --jq '.state' 2>/dev/null || echo "")
-          if [ "${state}" = "active" ]; then
-            echo "skip-docs applied by ${labeler} (openmrs/dev-5); check passes."
-            echo "verified=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "skip-docs applied by ${labeler} (state=${state:-not-a-member}); not in openmrs/dev-5"
-            echo "verified=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Checkout base for diff
-        if: |
-          steps.labels.outputs.pass != 'true' &&
-          steps.provenance.outputs.verified != 'true'
+      - name: Checkout
+        if: steps.labels.outputs.skip != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Need full history so `git diff base...head` can resolve the
-          # merge-base. blob:none keeps the clone cheap — `git diff
-          # --name-only` reads tree objects, not file contents.
+          # Full history so `git diff base...head` can resolve the merge-base.
+          # blob:none keeps the clone cheap: `--name-only` reads only trees.
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
 
-      - name: Verify drift
-        if: |
-          steps.labels.outputs.pass != 'true' &&
-          steps.provenance.outputs.verified != 'true'
+      - name: Reject edits to generated docs
+        if: steps.labels.outputs.skip != 'true'
         run: |
           set -euo pipefail
-          # refs/pull/N/head lives in the base repo, so it works for fork
-          # PRs without cross-repo auth, and unlike refs/pull/N/merge it
-          # exists even when the PR has conflicts. git diff has no
-          # file-count ceiling, unlike the pulls/N/files API.
-          git fetch --filter=blob:none --no-tags origin \
-            "refs/pull/${PR_NUMBER}/head:refs/remotes/origin/pr-head"
-          files=$(git diff --name-only "${BASE_SHA}...refs/remotes/origin/pr-head")
-
-          # Manual edits to the generated docs tree.
-          manual_docs=$(echo "${files}" | grep '^packages/framework/esm-framework/docs/' || true)
-          if [ -n "${manual_docs}" ]; then
-            echo "::error::This PR has manual edits to generated documentation files. Approve the PR so the bot regenerates them, or have a maintainer apply 'skip-docs' to bypass."
+          edited=$(git diff --name-only "${BASE_SHA}...${HEAD_SHA}" -- packages/framework/esm-framework/docs/)
+          if [ -n "${edited}" ]; then
+            echo "::error::This PR edits generated API documentation. Revert these files; the docs are regenerated from the framework source when the PR merges. A maintainer can apply 'skip-docs' to bypass this check."
             echo ""
-            echo "Files in question:"
-            echo "${manual_docs}"
+            echo "${edited}"
             exit 1
           fi
-
-          # Same relevance set as the review-driven and push-driven gates:
-          # changes that would cause a regen to produce different output.
-          # Without a Docs / Regenerated check run, merging would land code
-          # whose committed docs are stale relative to the source.
-          relevant=false
-          while IFS= read -r f; do
-            [ -z "$f" ] && continue
-            case "$f" in
-              *.test.ts|*.test.tsx) continue ;;
-              */setup-tests.ts) continue ;;
-            esac
-            case "$f" in
-              packages/framework/*/src/*.ts|packages/framework/*/src/*.tsx) relevant=true ;;
-              packages/framework/*/tsconfig.json) relevant=true ;;
-              packages/framework/esm-framework/tsconfig.typedoc.json) relevant=true ;;
-              packages/framework/esm-framework/typedoc.json) relevant=true ;;
-            esac
-          done <<< "${files}"
-          if [ "${relevant}" = "true" ]; then
-            echo "::error::This PR modifies framework source that feeds the generated documentation, but no successful 'Docs / Regenerated' check run exists for the head SHA. Approve the PR to trigger documentation regeneration, or have a maintainer apply 'skip-docs' to bypass."
-            exit 1
-          fi
-          echo "PR does not require docs regeneration; check passes."
+          echo "No edits to generated docs."

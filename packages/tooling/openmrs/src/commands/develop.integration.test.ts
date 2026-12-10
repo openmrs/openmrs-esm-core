@@ -180,6 +180,17 @@ describe('runDevelop', () => {
       const html = await res.text();
       expect(html).toContain('spaPath: "/custom/spa"');
       expect(html).toContain('apiUrl: "/custom/api"');
+
+      const manifestHref = /<link rel="manifest" href="(\/custom\/spa\/manifest\.[a-f0-9]+\.json)">/.exec(html);
+      expect(manifestHref).not.toBeNull();
+      const manifest = await (await fetch(`${baseUrl}${manifestHref![1]}`)).json();
+      const iconRes = await fetch(`${baseUrl}${manifest.icons[0].src}`);
+      expect(manifest.icons[0].src.startsWith('/custom/spa/')).toBe(true);
+      expect(iconRes.status).toBe(200);
+
+      const scriptSrc = /<script src="(\/custom\/spa\/openmrs\.[a-f0-9]+\.js)">/.exec(html);
+      expect(scriptSrc).not.toBeNull();
+      expect((await fetch(`${baseUrl}${scriptSrc![1]}`)).status).toBe(200);
     }, 15_000);
 
     it('serves the inline importmap under the custom spaPath', async () => {
@@ -212,6 +223,21 @@ describe('runDevelop', () => {
       const res = await fetch(`${baseUrl}/custom/spa/routes.registry.json`);
       expect(res.status).toBe(200);
       expect(await res.text()).toBe(routes);
+    }, 15_000);
+  });
+
+  describe('with spaPath /', () => {
+    it('serves the app from the root', async () => {
+      const port = await getAvailablePort(19900);
+      const baseUrl = await startDevServer(defaultArgs({ port, spaPath: '/', apiUrl: '/' }));
+
+      const html = await (await fetch(`${baseUrl}/home`)).text();
+      expect(html).toContain('spaPath: ""');
+      expect(html).toContain('apiUrl: ""');
+
+      const scriptSrc = /<script src="(\/openmrs\.[a-f0-9]+\.js)">/.exec(html);
+      expect(scriptSrc).not.toBeNull();
+      expect((await fetch(`${baseUrl}${scriptSrc![1]}`)).status).toBe(200);
     }, 15_000);
   });
 });

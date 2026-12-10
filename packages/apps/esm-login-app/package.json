@@ -41,21 +41,21 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^3.6.0",
-    "lodash-es": "^4.17.21",
+    "lodash-es": "^4.18.1",
     "react-hook-form": "^7.52.2",
     "zod": "^3.23.8"
   },
   "peerDependencies": {
     "@carbon/react": "1.x",
     "@openmrs/esm-framework": "11.x",
-    "react": "18.x",
-    "react-dom": "18.x",
+    "react": "18.x || 19.x",
+    "react-dom": "18.x || 19.x",
     "react-i18next": "16.x",
     "react-router-dom": "6.x",
     "swr": "2.x"
   },
   "devDependencies": {
-    "@carbon/react": "^1.92.1",
+    "@carbon/react": "1.121.0",
     "@openmrs/esm-framework": "workspace:*",
     "@vitest/coverage-v8": "^4.1.2",
     "cross-env": "^10.1.0",

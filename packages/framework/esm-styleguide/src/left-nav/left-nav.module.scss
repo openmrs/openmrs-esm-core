@@ -24,6 +24,11 @@
       background-color: $ui-03;
       outline: none;
       padding: 0 layout.$spacing-04;
+
+      // The border above already marks the current page.
+      &::before {
+        content: none;
+      }
     }
   }
 }

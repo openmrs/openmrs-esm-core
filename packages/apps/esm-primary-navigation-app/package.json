@@ -41,19 +41,19 @@
   },
   "dependencies": {
     "classnames": "^2.3.2",
-    "lodash-es": "^4.17.21"
+    "lodash-es": "^4.18.1"
   },
   "peerDependencies": {
     "@carbon/react": "1.x",
     "@openmrs/esm-framework": "11.x",
-    "react": "18.x",
-    "react-dom": "18.x",
+    "react": "18.x || 19.x",
+    "react-dom": "18.x || 19.x",
     "react-i18next": "16.x",
     "react-router-dom": "6.x",
     "single-spa": "6.x"
   },
   "devDependencies": {
-    "@carbon/react": "^1.92.1",
+    "@carbon/react": "1.121.0",
     "@openmrs/esm-framework": "workspace:*",
     "@vitest/coverage-v8": "^4.1.2",
     "happy-dom": "^20.6.0",

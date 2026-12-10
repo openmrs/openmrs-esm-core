@@ -2,9 +2,9 @@
 
 # Function: openmrsFetch()
 
-> **openmrsFetch**\<`T`\>(`path`, `fetchInit`): `Promise`\<[`FetchResponse`](../interfaces/FetchResponse.md)\<`T`\>\>
+> **openmrsFetch**\<`T`\>(`path`, `fetchInit?`): `Promise`\<[`FetchResponse`](../interfaces/FetchResponse.md)\<`T`\>\>
 
-Defined in: [packages/framework/esm-api/src/openmrs-fetch.ts:89](https://github.com/openmrs/openmrs-esm-core/blob/main/packages/framework/esm-api/src/openmrs-fetch.ts#L89)
+Defined in: [packages/framework/esm-api/src/openmrs-fetch.ts:109](https://github.com/openmrs/openmrs-esm-core/blob/main/packages/framework/esm-api/src/openmrs-fetch.ts#L109)
 
 The openmrsFetch function is a wrapper around the
 [browser's built-in fetch function](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch),
@@ -27,7 +27,7 @@ A string url to make the request to. Note that the
   openmrs base url (by default `/openmrs`) will be automatically
   prepended to the URL, so there is no need to include it.
 
-### fetchInit
+### fetchInit?
 
 [`FetchConfig`](../interfaces/FetchConfig.md) = `{}`
 
