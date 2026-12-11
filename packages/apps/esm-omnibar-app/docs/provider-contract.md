@@ -122,7 +122,7 @@ A provider may declare the command it answers in `meta.command`. `id` is stable 
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `looksLikeIdentifier` | `boolean` | `looksLikeIdentifier(query)`: a UUID, an all-digit query, six or more digits anywhere, or a compact code such as `100GEJ` or `MRN-1234`. A concept code such as `cd4`, a year or a short number in a sentence doesn't count |
+| `looksLikeIdentifier` | `boolean` | `looksLikeIdentifier(query)`: a UUID, an all-digit query, six or more digits anywhere, with or without hyphens (`12345-6`), or a compact code such as `100GEJ` or `MRN-1234`. A concept code such as `cd4`, a year, a date or a short number in a sentence doesn't count |
 | `looksLikeQuestion` | `boolean` | *New in v1, Query results views only for now.* `looksLikeQuestion(query, queryResults.questionMinWords)`: at least four characters, not ID-shaped, and ending in `?`, using a question word (what, when, which, who, how, why, is, are, does, did, has, was, were, any, list, show, latest, last), or at least `minWords` words (a whole number of at least 2, default 3). Missing on older hosts |
 
 Both functions are in the contract folder too, for providers and views on older hosts and for tests. A view on a host that doesn't pass `looksLikeQuestion` calls `looksLikeQuestion(query)`, with the default of 3 words.
