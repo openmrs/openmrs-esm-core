@@ -31,7 +31,7 @@ const obs = (id: string, concept: string, value: number, date: string, interpret
   ...(interpretation && { interpretation: [{ coding: [{ code: interpretation }] }] }),
 });
 
-/** Answers by URL: the concept search, then $lastn, then each concept's values. */
+/** Answers by URL: the concept search, then $lastn, then each concept's values. $lastn pages as fhir2 does. */
 function server(
   conceptHits: Array<object>,
   values: Record<string, Array<object>>,
@@ -45,7 +45,11 @@ function server(
     const codes = (params.get('code') ?? '').split(',');
     if (url.includes('$lastn')) {
       return Promise.resolve({
-        data: { entry: codes.flatMap((code) => (values[code]?.length ? [{ resource: values[code][0] }] : [])) },
+        data: {
+          entry: codes
+            .flatMap((code) => (values[code]?.length ? [{ resource: values[code][0] }] : []))
+            .slice(0, Number(params.get('_count') ?? 10)),
+        },
       } as FetchResponse);
     }
     const [code] = codes;
@@ -99,6 +103,20 @@ describe('the chart values view', () => {
     expect(screen.queryByRole('article', { name: 'CD4 %' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
     await waitFor(() => expect(states.at(-1)).toBe('ready'));
+  });
+
+  it('shows every member of a set with more than ten members that have values', async () => {
+    const defaults = getDefaultsFromConfigSchema(configSchema) as OmnibarConfig;
+    vi.mocked(useConfig).mockReturnValue({ ...defaults, chartLookup: { ...defaults.chartLookup, maxConcepts: 12 } });
+    const members = Array.from({ length: 12 }, (_, i) => numeric(`member-${i}`, `Member ${i}`));
+    server(
+      [{ uuid: 'big-panel', display: 'Big panel', datatype: { display: 'N/A' }, setMembers: members }],
+      Object.fromEntries(members.map(({ uuid }, i) => [uuid, [obs(`m${i}`, uuid, i, '2026-09-01T10:00:00Z')]])),
+    );
+    mountView('big panel');
+
+    expect(await screen.findByRole('article', { name: 'Member 11' })).toBeInTheDocument();
+    expect(screen.getAllByRole('article')).toHaveLength(12);
   });
 
   it('shows a set’s members when the query names the set', async () => {

@@ -49,6 +49,8 @@ const ChartLookupProvider: React.FC<OmnibarProviderProps> = ({ query, context, r
           max: '1',
           subject: `Patient/${patientUuid}`,
           code: candidates.map((c) => c.uuid).join(','),
+          // fhir2 pages $lastn at 10 entries by default, which would drop concepts. 100 is its default maximum.
+          _count: '100',
         })}`
       : null;
   const observations = useSWR<{ entry?: Array<{ resource: FhirObservation }> }>(obsUrl, fetcher);

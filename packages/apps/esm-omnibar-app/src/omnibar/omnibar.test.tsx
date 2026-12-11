@@ -2358,6 +2358,7 @@ describe('Omnibar with providers mounted through the slot', () => {
       expect(lastn).toHaveLength(1);
       expect(lastn[0].searchParams.get('subject')).toBe(`Patient/${chartPatient}`);
       expect(lastn[0].searchParams.get('code').split(',')).toEqual(vitalSigns.map(({ uuid }) => uuid));
+      expect(lastn[0].searchParams.get('_count')).toBe('100');
     });
 
     it('searches the concept dictionary for an ID as before, and still lists the patient it matches', async () => {
