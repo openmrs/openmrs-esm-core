@@ -22,8 +22,11 @@
       color: $ui-05;
       border-inline-start: layout.$spacing-02 solid var(--brand-01);
       background-color: $ui-03;
-      outline: none;
       padding: 0 layout.$spacing-04;
+
+      &:focus:not(:focus-visible) {
+        outline-color: transparent;
+      }
 
       // The border above already marks the current page.
       &::before {
