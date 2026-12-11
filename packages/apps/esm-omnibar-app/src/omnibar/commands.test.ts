@@ -220,7 +220,7 @@ describe('the slash-command alias table', () => {
         provider('chart', {
           command: {
             id: 'lab',
-            aliases: ['lab', 'two words', '<b>', '/slashed', '‮lab2', 'x'.repeat(33), 42 as never],
+            aliases: ['lab', 'two words', '<b>', '/slashed', '\u202Elab2', 'x'.repeat(33), 42 as never],
           },
         }),
       ],
@@ -229,7 +229,7 @@ describe('the slash-command alias table', () => {
       translations({
         [omnibarModule]: {
           'omnibarCommand.lab.aliases': 'from-translation, has space, <script>',
-          'omnibarCommand.lab.label': `‮${'L'.repeat(60)}`,
+          'omnibarCommand.lab.label': `\u202E${'L'.repeat(60)}`,
         },
       }),
     );

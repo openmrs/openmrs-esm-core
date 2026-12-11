@@ -26,7 +26,7 @@ const maxLabelLength = 40;
 const maxDescriptionLength = 120;
 const maxExamples = 3;
 const maxExampleLength = 40;
-const directionControls = /[‪-‮⁦-⁩‎‏]/g;
+const directionControls = /[\u202A-\u202E\u2066-\u2069\u200E\u200F]/g;
 
 /**
  * "?" alone lists every command with examples of what to type after it, as do the full-width "？" and

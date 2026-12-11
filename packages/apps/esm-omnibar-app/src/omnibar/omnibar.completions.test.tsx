@@ -140,7 +140,7 @@ describe('cleanReport: completion validation', () => {
 
   it('drops a completion whose insert is an empty string after direction-control strip', () => {
     // Direction controls stripped; what's left is empty.
-    const result = report([valid({ insert: '‪' })]);
+    const result = report([valid({ insert: '\u202A' })]);
     expect(result?.completions).toEqual([]);
   });
 
@@ -182,7 +182,7 @@ describe('cleanReport: completion validation', () => {
 
   it('strips direction controls from insert and keeps the completion if the result is still valid', () => {
     // U+202A LEFT-TO-RIGHT EMBEDDING is a direction control, stripped; "CD4 count" remains.
-    const result = report([valid({ insert: '‪CD4 count' })]);
+    const result = report([valid({ insert: '\u202ACD4 count' })]);
     expect(result?.completions?.[0].insert).toBe('CD4 count');
   });
 
