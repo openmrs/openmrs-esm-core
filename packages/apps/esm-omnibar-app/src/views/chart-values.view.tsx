@@ -13,6 +13,7 @@ import {
   type FhirObservation,
   fetcher,
   formatValue,
+  useAllObservations,
 } from '../providers/chart-values';
 import { Trend } from './trend';
 import styles from './views.scss';
@@ -31,7 +32,7 @@ const lastnUrl = (patientUuid: string, concepts: Array<{ uuid: string }>) =>
     max: '1',
     subject: `Patient/${patientUuid}`,
     code: concepts.map((concept) => concept.uuid).join(','),
-    // fhir2 pages $lastn at 10 entries by default, which would drop concepts. 100 is its default maximum.
+    // Pages of 100, fhir2's default maximum, so most charts need a single request.
     _count: '100',
   })}`;
 
@@ -103,14 +104,12 @@ const ChartValuesView: React.FC<OmnibarViewProps> = ({ query, context, reportSta
   );
 
   // Which candidates have any value for this patient: one request, as chart lookup makes it.
-  const latest = useSWR<Bundle>(patientUuid && candidates.length ? lastnUrl(patientUuid, candidates) : null, fetcher);
+  const latest = useAllObservations(patientUuid && candidates.length ? lastnUrl(patientUuid, candidates) : null);
   const concepts = useMemo(() => {
     if (!latest.data) {
       return [];
     }
-    const withValues = new Set(
-      (latest.data.entry ?? []).map(({ resource }) => conceptUuidOf(resource)).filter(Boolean),
-    );
+    const withValues = new Set(latest.data.map((resource) => conceptUuidOf(resource)).filter(Boolean));
     return pickQueryConcepts(searches, withValues, chartLookup.maxConcepts);
   }, [latest.data, searches, chartLookup.maxConcepts]);
 

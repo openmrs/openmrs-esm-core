@@ -31,26 +31,46 @@ const obs = (id: string, concept: string, value: number, date: string, interpret
   ...(interpretation && { interpretation: [{ coding: [{ code: interpretation }] }] }),
 });
 
-/** Answers by URL: the concept search, then $lastn, then each concept's values. $lastn pages as fhir2 does. */
+/**
+ * Answers by URL: the concept search, then $lastn, then each concept's values. $lastn pages as fhir2
+ * does: 10 entries unless `_count` asks for more, up to the server's maximum, then a link to the next page.
+ */
 function server(
   conceptHits: Array<object>,
   values: Record<string, Array<object>>,
   totals: Record<string, number> = {},
+  { maxPageSize = 100 } = {},
 ) {
+  let latest: Array<{ resource: object }> = [];
+  let pageSize = 10;
+  const page = (offset: number) => ({
+    data: {
+      total: latest.length,
+      entry: latest.slice(offset, offset + pageSize),
+      link:
+        offset + pageSize < latest.length
+          ? [
+              {
+                relation: 'next',
+                url: `http://localhost/openmrs/ws/fhir2/R4?_getpages=lastn&_getpagesoffset=${offset + pageSize}`,
+              },
+            ]
+          : [],
+    },
+  });
   vi.mocked(openmrsFetch).mockImplementation((url: string) => {
     const params = new URL(url, 'http://x').searchParams;
     if (url.includes('/concept?')) {
       return Promise.resolve({ data: { results: conceptHits } } as FetchResponse);
     }
+    if (params.get('_getpages') === 'lastn') {
+      return Promise.resolve(page(Number(params.get('_getpagesoffset'))) as FetchResponse);
+    }
     const codes = (params.get('code') ?? '').split(',');
     if (url.includes('$lastn')) {
-      return Promise.resolve({
-        data: {
-          entry: codes
-            .flatMap((code) => (values[code]?.length ? [{ resource: values[code][0] }] : []))
-            .slice(0, Number(params.get('_count') ?? 10)),
-        },
-      } as FetchResponse);
+      latest = codes.flatMap((code) => (values[code]?.length ? [{ resource: values[code][0] }] : []));
+      pageSize = Math.min(Number(params.get('_count') ?? 10), maxPageSize);
+      return Promise.resolve(page(0) as FetchResponse);
     }
     const [code] = codes;
     return Promise.resolve({
@@ -105,13 +125,15 @@ describe('the chart values view', () => {
     await waitFor(() => expect(states.at(-1)).toBe('ready'));
   });
 
-  it('shows every member of a set with more than ten members that have values', async () => {
+  it('shows every member of a set with values, even from a server that pages them ten at a time', async () => {
     const defaults = getDefaultsFromConfigSchema(configSchema) as OmnibarConfig;
     vi.mocked(useConfig).mockReturnValue({ ...defaults, chartLookup: { ...defaults.chartLookup, maxConcepts: 12 } });
     const members = Array.from({ length: 12 }, (_, i) => numeric(`member-${i}`, `Member ${i}`));
     server(
       [{ uuid: 'big-panel', display: 'Big panel', datatype: { display: 'N/A' }, setMembers: members }],
       Object.fromEntries(members.map(({ uuid }, i) => [uuid, [obs(`m${i}`, uuid, i, '2026-09-01T10:00:00Z')]])),
+      {},
+      { maxPageSize: 10 },
     );
     mountView('big panel');
 

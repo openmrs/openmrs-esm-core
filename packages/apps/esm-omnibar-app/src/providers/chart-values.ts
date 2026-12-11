@@ -1,4 +1,4 @@
-import { formatDate, openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
+import { formatDate, openmrsFetch, restBaseUrl, useFhirFetchAll } from '@openmrs/esm-framework';
 import { type ConceptHit } from './chart-lookup-search';
 
 /** Shared by chart lookup in the bar and the chart values view on the Query results page. */
@@ -19,6 +19,15 @@ export interface FhirObservation {
 export type ConceptResults = { results: Array<ConceptHit> };
 
 export const fetcher = <T>(url: string) => openmrsFetch<T>(url).then((response) => response.data);
+
+/**
+ * Every observation a FHIR search URL returns, from all of its pages. fhir2 pages `$lastn` like any
+ * search, so reading only the first page would leave some concepts' values out. Undefined until the
+ * last page has arrived. The fetcher is the framework's openmrsFetch, the hook's default, passed
+ * explicitly so it's the same openmrsFetch as the omnibar's other requests.
+ */
+export const useAllObservations = (url: string | null) =>
+  useFhirFetchAll<FhirObservation>(url, { fetcher: openmrsFetch });
 
 export const conceptUrl = (q: string) =>
   `${restBaseUrl}/concept?${new URLSearchParams({
