@@ -628,6 +628,14 @@ export function getProviderOrder(
 const providersOnOtherContracts = new Set<string>();
 
 /**
+ * True when an extension's meta declares the scope. The meta comes from another app's routes.json
+ * unchecked, so `scopes` that isn't a list declares none, rather than throwing for the whole omnibar.
+ */
+export function declaresScope(meta: { scopes?: unknown } | undefined, scope: OmnibarScope): boolean {
+  return Array.isArray(meta?.scopes) && meta.scopes.includes(scope);
+}
+
+/**
  * True when this host speaks the contract the provider was built against: a whole number from 1 to
  * the version this host speaks, missing meaning 1. Any other provider is never mounted, and the
  * console names it once per page load. Only the extension name and the version this host speaks are

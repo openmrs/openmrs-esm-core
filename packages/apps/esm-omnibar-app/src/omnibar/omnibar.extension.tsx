@@ -20,6 +20,7 @@ import {
 import {
   announceSelection,
   builtInPatientSearch,
+  declaresScope,
   executeTarget,
   getProviderOrder,
   isCollapsed,
@@ -232,7 +233,7 @@ const Omnibar: React.FC = () => {
         meta?.lane &&
         !listing &&
         (!activeCommandId || commandIdOf(meta.command) === activeCommandId) &&
-        meta.scopes?.includes(context.scope) &&
+        declaresScope(meta, context.scope) &&
         !(meta.skipIdentifierQueries && hints.looksLikeIdentifier) &&
         speaksContractOf(extension.name, meta)
       ) {
@@ -596,7 +597,7 @@ const Omnibar: React.FC = () => {
         assignedViews
           .map((view) => {
             const meta = view.meta as OmnibarViewMeta | undefined;
-            return meta?.scopes?.includes('patient') && speaksContractOf(view.name, meta)
+            return declaresScope(meta, 'patient') && speaksContractOf(view.name, meta)
               ? commandIdOf(meta.command)
               : undefined;
           })
