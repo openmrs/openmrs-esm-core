@@ -66,7 +66,7 @@ Privileges are the framework's job: the host never checks them. Implementers tur
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `lane` | `'record' \| 'navigate' \| 'answer'` | yes | Results group by lane first: `record`, then `navigate`, then `answer`. The answer lane is drawn below the list, outside arrow-key order. A provider without `lane` is never mounted |
-| `scopes` | `Array<'global' \| 'patient'>` | yes | Mounted only in these scopes. `['global']` keeps a provider out of charts |
+| `scopes` | `Array<'global' \| 'patient'>` | yes | Mounted only in these scopes. `['global']` keeps a provider out of charts. A `scopes` that isn't a list, such as a string, mounts it nowhere |
 | `order` | `number` | no | Lower first, within the lane. Default 100. See the [order registry](#order-registry) |
 | `patientScopeOrder` | `number` | no | A different order inside a chart |
 | `defaultInChart` | `boolean` | no | Inside a chart, only these results can take the default highlight. Leave it unset for anything that lists *other* patients. It is a claim the host enforces: a result that names another patient never takes the default highlight in a chart, whatever the provider declares. A provider that shares a `dedupeKey` with one that sets it may set it too only under the rule in [dedupe](#dedupe) |
@@ -261,7 +261,7 @@ Pressing Enter on a query inside a chart opens the chart's **Query results** sec
 
 | Field | Meaning |
 | --- | --- |
-| `scopes` | `["patient"]`. There is no Query results page outside a chart yet. A view without `patient` isn't mounted |
+| `scopes` | `["patient"]`. There is no Query results page outside a chart yet. A view without `patient`, or whose `scopes` isn't a list, isn't mounted |
 | `order` | Lower comes first. Defaults to 100. Views use the provider numbers: the built-in chart values 10, ChartSearch's answer section, registered from its own app, 100 |
 | `contract` | As for providers: missing means 1, and a host mounts only versions it speaks |
 | `skipIdentifierQueries` | As for providers: not mounted while the query looks like a patient identifier |
