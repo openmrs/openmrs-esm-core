@@ -17,7 +17,7 @@ import {
   type OmnibarViewProps,
   type OmnibarViewState,
 } from '../omnibar-contract';
-import { speaksContractOf } from '../omnibar/omnibar.resource';
+import { declaresScope, speaksContractOf } from '../omnibar/omnibar.resource';
 import { isCommandId } from '../omnibar/command-id';
 import { type CommandTable, commandIdOf, omnibarProvidersSlot, useCommandTable } from '../omnibar/commands';
 import { type OmnibarConfig } from '../config-schema';
@@ -121,7 +121,7 @@ const QueryResultsPage: React.FC<QueryResultsPageProps> = ({ patientUuid, patien
       assigned
         .filter((extension) => {
           const meta = extension.meta as OmnibarViewMeta | undefined;
-          return meta?.scopes?.includes('patient') && speaksContractOf(extension.name, meta);
+          return declaresScope(meta, 'patient') && speaksContractOf(extension.name, meta);
         })
         .map((extension, index) => ({ extension, index }))
         .sort(

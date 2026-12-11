@@ -10,7 +10,7 @@ import {
 } from '../omnibar-contract';
 import { type OmnibarConfig } from '../config-schema';
 import { cleanText, commandIdOf, omnibarProvidersSlot } from '../omnibar/commands';
-import { speaksContractOf } from '../omnibar/omnibar.resource';
+import { declaresScope, speaksContractOf } from '../omnibar/omnibar.resource';
 
 const defaultViewOrder = 100;
 /** A model's name as the hint shows it: one line, no direction controls, at most this many characters. */
@@ -45,7 +45,7 @@ export function modelCommandIds(
   for (const view of views) {
     const meta = view.meta as OmnibarViewMeta | undefined;
     const id = commandIdOf(meta?.command);
-    if (!id || !meta.scopes?.includes('patient') || !speaksContractOf(view.name, meta)) {
+    if (!id || !declaresScope(meta, 'patient') || !speaksContractOf(view.name, meta)) {
       continue;
     }
     const model = meta.commandAsksModel === true && Array.isArray(meta.scopes) ? modelNameOf(meta) : undefined;
@@ -87,7 +87,7 @@ export function useAsksModel(query: string, command?: string | null): string | n
       .filter(
         ({ meta, extension }) =>
           modelNameOf(meta) &&
-          meta.scopes?.includes('patient') &&
+          declaresScope(meta, 'patient') &&
           (!command || commandIdOf(meta.command) === command) &&
           !(meta.skipIdentifierQueries && hints.looksLikeIdentifier) &&
           speaksContractOf(extension.name, meta),

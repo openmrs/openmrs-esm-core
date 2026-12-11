@@ -48,9 +48,10 @@ function useRecentPatientUuids(enabled: boolean, maxRecent: number) {
     [data, maxRecent],
   );
 
-  // Record a patient picked from the omnibar in the property the patient search app uses too.
+  // Record a patient picked from the omnibar in the property the patient search app uses too. This doesn't
+  // wait for the recents to load: recordVisit reads the user's properties again before saving.
   useEffect(() => {
-    if (!url || !data) return;
+    if (!url) return;
     const onSelected = (event: Event) => {
       const { providerId: from, resultId } = (event as CustomEvent<OmnibarSelectedDetail>).detail;
       if (from !== providerId || !resultId.startsWith('patient:')) return;
@@ -60,7 +61,7 @@ function useRecentPatientUuids(enabled: boolean, maxRecent: number) {
     };
     window.addEventListener(OMNIBAR_SELECTED_EVENT, onSelected);
     return () => window.removeEventListener(OMNIBAR_SELECTED_EVENT, onSelected);
-  }, [url, data, mutate, user?.uuid]);
+  }, [url, mutate, user?.uuid]);
 
   return uuids;
 }

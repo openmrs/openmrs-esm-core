@@ -549,11 +549,12 @@ export function useResultCollector(
     [chartPatientUuid, pageChartPatientUuid],
   );
   // Dedupe picks its keepers from every row read, so a chart's own copy past the first 50 still keeps
-  // its record from another provider. Only then is each group cut to the 50 it shows.
+  // its record from another provider. Only then is each group cut to the 50 it shows. An idle group
+  // isn't drawn, so its rows can't be highlighted or opened either.
   const listGroups = useMemo(
     () =>
       dropCopies(
-        groups.filter((group) => group.lane !== 'answer'),
+        groups.filter((group) => group.lane !== 'answer' && group.status !== 'idle'),
         namesOtherPatient,
       ).map((group) =>
         (group.results?.length ?? 0) > maxResultsPerGroup
@@ -628,6 +629,14 @@ export function getProviderOrder(
 const providersOnOtherContracts = new Set<string>();
 
 /**
+ * True when an extension's meta declares the scope. The meta comes from another app's routes.json
+ * unchecked, so `scopes` that isn't a list declares none, rather than throwing for the whole omnibar.
+ */
+export function declaresScope(meta: { scopes?: unknown } | undefined, scope: OmnibarScope): boolean {
+  return Array.isArray(meta?.scopes) && meta.scopes.includes(scope);
+}
+
+/**
  * True when this host speaks the contract the provider was built against: a whole number from 1 to
  * the version this host speaks, missing meaning 1. Any other provider is never mounted, and the
  * console names it once per page load. Only the extension name and the version this host speaks are
@@ -652,22 +661,23 @@ export function speaksContractOf(extensionName: string, meta: Pick<OmnibarProvid
  * `/patient/<id>/` position of its path, each segment decoded as the router decodes it, or after
  * `patient/` in its query string or hash. A workspace or a modal names one by a string `patientUuid`
  * in any of its props, decoded the same way; any other `patientUuid`, such as an array, names no one.
- * Null for a link that can't be read, or that still holds a `${` placeholder after interpolation: it
- * names no one this host can vouch for.
+ * Null for a link that can't be read, that still holds a `${` placeholder after interpolation, or that
+ * navigate() would act on as a different path: it names no one this host can vouch for.
  */
 function patientsNamedBy(target: OmnibarTarget): Array<string> | null {
   if (target.type === 'navigate') {
-    let url: URL;
     try {
-      const interpolated = interpolateUrl(target.to);
-      if (interpolated.includes('${')) {
+      if (interpolateUrl(target.to).includes('${')) {
         return null;
       }
-      url = new URL(interpolated, window.location.href);
     } catch {
       return null;
     }
-    return [...patientIdsInPath(url.pathname), ...patientIdsInText(url.search + url.hash)];
+    const link = readLink(target.to);
+    if (!link || pathOf(link.acted) !== pathOf(link.url)) {
+      return null;
+    }
+    return [...patientIdsInPath(link.url.pathname), ...patientIdsInText(link.url.search + link.url.hash)];
   }
   const bags =
     target.type === 'modal' ? [target.modalProps] : [target.workspaceProps, target.windowProps, target.groupProps];
@@ -691,13 +701,27 @@ export function targetNamesOtherPatient(target: OmnibarTarget, chartPatientUuid:
 
 const isOnThisSite = (url: URL) => url.origin === window.location.origin && !url.username && !url.password;
 
-/** True when a link, once interpolated, stays on this site. False for one that can't be read. */
-function leadsOnThisSite(to: string): boolean {
+const pathOf = (url: URL) => url.pathname + url.search + url.hash;
+
+/**
+ * A link as this host reads it, and as navigate() will act on it: navigate() interpolates the path
+ * again and cuts the first copy of this site's origin out of it, so /<origin>//host leaves the site
+ * and /patient<origin>/<id>/chart opens that patient's chart. Null for a link that can't be read.
+ */
+function readLink(to: string): { url: URL; acted: URL } | null {
   try {
-    return isOnThisSite(new URL(interpolateUrl(to), window.location.href));
+    const url = new URL(interpolateUrl(to), window.location.href);
+    const acted = new URL(interpolateUrl(pathOf(url)).replace(window.location.origin, ''), window.location.origin);
+    return { url, acted };
   } catch {
-    return false;
+    return null;
   }
+}
+
+/** True when a link stays on this site, as read and as navigate() acts on it. False for one that can't be read. */
+function leadsOnThisSite(to: string): boolean {
+  const link = readLink(to);
+  return Boolean(link) && isOnThisSite(link.url) && isOnThisSite(link.acted);
 }
 
 /**
@@ -720,24 +744,13 @@ export async function executeTarget(
     case 'navigate': {
       // A result only moves the user around this site. Another origin, however the URL spells it
       // (//host, \\host, https:\\host), is somewhere a provider could send a clinician unseen, and a
-      // javascript: or data: URL has no origin at all. navigate() interpolates the path again and cuts
-      // the first copy of our origin out of it, so a path like //host or /<origin>//host would still
-      // leave the site. The string navigate() will act on is checked as well. A link that can't be
-      // read is refused the same way.
-      let url: URL;
-      let acted: URL;
-      try {
-        url = new URL(interpolateUrl(target.to), window.location.href);
-        const path = url.pathname + url.search + url.hash;
-        acted = new URL(interpolateUrl(path).replace(window.location.origin, ''), window.location.origin);
-      } catch {
+      // javascript: or data: URL has no origin at all. The string navigate() will act on is checked as
+      // well (see readLink). A link that can't be read is refused the same way.
+      const link = readLink(target.to);
+      if (!link || !isOnThisSite(link.url) || !isOnThisSite(link.acted)) {
         return false;
       }
-      if (!isOnThisSite(url) || !isOnThisSite(acted)) {
-        return false;
-      }
-      const to = url.pathname + url.search + url.hash;
-      navigate({ to });
+      navigate({ to: pathOf(link.url) });
       return true;
     }
     case 'workspace': {
