@@ -549,11 +549,12 @@ export function useResultCollector(
     [chartPatientUuid, pageChartPatientUuid],
   );
   // Dedupe picks its keepers from every row read, so a chart's own copy past the first 50 still keeps
-  // its record from another provider. Only then is each group cut to the 50 it shows.
+  // its record from another provider. Only then is each group cut to the 50 it shows. An idle group
+  // isn't drawn, so its rows can't be highlighted or opened either.
   const listGroups = useMemo(
     () =>
       dropCopies(
-        groups.filter((group) => group.lane !== 'answer'),
+        groups.filter((group) => group.lane !== 'answer' && group.status !== 'idle'),
         namesOtherPatient,
       ).map((group) =>
         (group.results?.length ?? 0) > maxResultsPerGroup
