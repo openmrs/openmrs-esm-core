@@ -11647,7 +11647,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"glob@npm:13.0.6, glob@npm:^13.0.0":
+"glob@npm:15.0.3":
+  version: 15.0.3
+  resolution: "glob@npm:15.0.3"
+  dependencies:
+    minimatch: "npm:^11.0.12"
+    path-scurry: "npm:^4.1.0"
+  checksum: 10/7f0ea85de688112ac2abbf9f513ebfb096680000de522b7e721bc6e5acd427b6561d7f634ecce976db8947bb21977d456f9b41c862bca4b432c35b6c82c187c1
+  languageName: node
+  linkType: hard
+
+"glob@npm:^13.0.0":
   version: 13.0.6
   resolution: "glob@npm:13.0.6"
   dependencies:
@@ -14142,7 +14152,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimatch@npm:^11.0.2, minimatch@npm:^11.0.5, minimatch@npm:^11.0.9":
+"minimatch@npm:^11.0.12, minimatch@npm:^11.0.2, minimatch@npm:^11.0.5, minimatch@npm:^11.0.9":
   version: 11.0.12
   resolution: "minimatch@npm:11.0.12"
   dependencies:
@@ -14984,7 +14994,7 @@ __metadata:
     css-minimizer-webpack-plugin: "npm:7.0.2"
     dayjs: "npm:^1.11.23"
     ejs: "npm:5.0.1"
-    glob: "npm:13.0.6"
+    glob: "npm:15.0.3"
     html-webpack-plugin: "npm:5.6.6"
     html-webpack-tags-plugin: "npm:3.0.2"
     lightningcss: "npm:1.33.0"
@@ -15517,6 +15527,13 @@ __metadata:
     lru-cache: "npm:^11.0.0"
     minipass: "npm:^7.1.2"
   checksum: 10/2b70c2ddf6ee9d41e7d669d15be02d0e2526f37800f06764e772f65ea1a46e5127aa41fc9532d21f0e20b0c2e7c5a0f3ba00f6d7c2f4bf753eef04525663c09a
+  languageName: node
+  linkType: hard
+
+"path-scurry@npm:^4.1.0":
+  version: 4.1.1
+  resolution: "path-scurry@npm:4.1.1"
+  checksum: 10/83bbbc154fbc70dad12f72b0483dccd5a0bfa9080a2d343f732b8af963f2d95a75c4213879b5417387a8beb06c0d3213987aa656bfd532c6a4f9d9b1f2a75cfb
   languageName: node
   linkType: hard
 
