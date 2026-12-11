@@ -31,6 +31,8 @@ const lastnUrl = (patientUuid: string, concepts: Array<{ uuid: string }>) =>
     max: '1',
     subject: `Patient/${patientUuid}`,
     code: concepts.map((concept) => concept.uuid).join(','),
+    // fhir2 pages $lastn at 10 entries by default, which would drop concepts. 100 is its default maximum.
+    _count: '100',
   })}`;
 
 const valuesUrl = (patientUuid: string, conceptUuid: string, count: number) =>
