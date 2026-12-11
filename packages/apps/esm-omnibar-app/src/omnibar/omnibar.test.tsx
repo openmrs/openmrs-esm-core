@@ -2500,6 +2500,11 @@ describe('Omnibar with providers mounted through the slot', () => {
               },
             } as FetchResponse);
           }
+          // Opening a patient records the visit. Saves run one at a time across the file, so one that
+          // never finished would hold up every later test's.
+          if (url.includes('/user/')) {
+            return Promise.resolve({ data: { userProperties: {} } } as FetchResponse);
+          }
           return new Promise(() => {});
         });
         mountProviders([
