@@ -43,6 +43,13 @@ const valuesUrl = (patientUuid: string, conceptUuid: string, count: number) =>
     _count: String(count),
   })}`;
 
+// The flag labels below are translated by key, which the extractor can't read, so it reads these instead:
+// t('flagHigh', 'High')
+// t('flagCriticallyHigh', 'Critically high')
+// t('flagLow', 'Low')
+// t('flagCriticallyLow', 'Critically low')
+// t('flagAbnormal', 'Abnormal')
+// t('flagCriticallyAbnormal', 'Critically abnormal')
 /** Interpretation codes from the FHIR v3 ObservationInterpretation system that O3 writes. */
 const flagKeys: Record<string, [string, string]> = {
   H: ['flagHigh', 'High'],
