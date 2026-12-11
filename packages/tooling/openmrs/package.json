@@ -81,7 +81,7 @@
     "open": "11.0.4",
     "pacote": "22.0.2",
     "postcss-selector-parser": "7.1.8",
-    "react-router-dom": "^6.3.0",
+    "react-router-dom": "^6.30.6",
     "sass-embedded": "1.108.2",
     "sass-loader": "16.0.5",
     "semver": "^7.8.6",
