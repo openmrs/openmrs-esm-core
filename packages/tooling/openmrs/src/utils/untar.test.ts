@@ -76,6 +76,15 @@ function createTarGzWithRawNames(entries: Record<string, string>): Buffer {
   return gzipSync(Buffer.concat(blocks));
 }
 
+/**
+ * Builds a tar.gz with zero padding after the end-of-archive marker, which tar allows. The padding
+ * puts the gzip trailer far past the point where the tar parser has seen the whole archive.
+ */
+async function createPaddedTarGz(): Promise<Buffer> {
+  const tgz = await createTarGz({ 'package.json': '{"name":"test"}' });
+  return gzipSync(Buffer.concat([gunzipSync(tgz), Buffer.alloc(1_000_000)]));
+}
+
 describe('untar', () => {
   it('extracts a single file from a tar.gz archive', async () => {
     const tgz = await createTarGz({ 'hello.txt': 'Hello, world!' });
@@ -136,6 +145,20 @@ describe('untar', () => {
     await expect(untar(Readable.from(truncated))).rejects.toThrow(/Truncated input/);
   });
 
+  it('rejects an archive whose gzip checksum does not match', async () => {
+    const tgz = await createPaddedTarGz();
+    // the trailer ends with the CRC-32 and then the uncompressed size, four bytes each
+    tgz[tgz.length - 8] ^= 0xff;
+
+    await expect(untar(Readable.from(tgz))).rejects.toThrow(/incorrect data check/);
+  });
+
+  it('rejects an archive missing its gzip trailer', async () => {
+    const tgz = await createPaddedTarGz();
+
+    await expect(untar(Readable.from(tgz.subarray(0, tgz.length - 8)))).rejects.toThrow(/unexpected end of file/);
+  });
+
   it('rejects an archive that expands beyond the size limit', async () => {
     const tgz = await createTarGz({ 'dist/main.js': 'x'.repeat(100_000) });
 
@@ -148,6 +171,21 @@ describe('untar', () => {
     const tgz = await createTarGz(emptyFiles);
 
     await expect(untar(Readable.from(tgz), 4096)).rejects.toThrow(/expands to more than 4096 bytes/);
+  });
+
+  it('rejects a tarball gzipped twice', async () => {
+    const tgz = gzipSync(await createTarGz({ 'package.json': '{"name":"test"}' }));
+
+    await expect(untar(Readable.from(tgz))).rejects.toThrow(/compressed more than once/);
+  });
+
+  it('rejects entries that follow a lone zero block', async () => {
+    const first = gunzipSync(createTarGzWithRawNames({ 'package/a.js': 'a' }));
+    const second = gunzipSync(createTarGzWithRawNames({ 'package/b.js': 'b' }));
+    // one zero block between the entries, where two would end the archive
+    const tgz = gzipSync(Buffer.concat([first.subarray(0, first.length - 1024), Buffer.alloc(512), second]));
+
+    await expect(untar(Readable.from(tgz))).rejects.toThrow(/lone zero block/);
   });
 
   it('rejects entries whose path escapes the archive root', async () => {
