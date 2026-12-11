@@ -92,6 +92,9 @@ const plainText = (text: string) => text.replace(directionControls, '');
 const textOrNothing = (value: unknown) => (typeof value === 'string' ? value : undefined);
 const plainTextOrNothing = (value: unknown) => (typeof value === 'string' ? plainText(value) : undefined);
 
+// Code-unit order, the same in every locale, so a canonical form never depends on the user's language.
+const byCodeUnit = (a: string, b: string) => (a < b ? -1 : Number(a > b));
+
 /**
  * A value written out with its object keys sorted, so two writings of the same target or report
  * compare equal. Throws on a cycle.
@@ -108,7 +111,7 @@ function canonicalJson(value: unknown, ancestors: Array<object> = []): string {
     return `[${value.map((item) => canonicalJson(item, inside)).join(',')}]`;
   }
   const fields = Object.keys(value)
-    .sort()
+    .sort(byCodeUnit)
     .filter((key) => value[key] !== undefined && typeof value[key] !== 'function')
     .map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key], inside)}`);
   return `{${fields.join(',')}}`;

@@ -90,7 +90,7 @@ export function chartIndexProvider(
           },
         );
       report({ query, title, status: 'loading' });
-      ask(0);
+      void ask(0);
       return () => {
         active = false;
         clearTimeout(recheck);
