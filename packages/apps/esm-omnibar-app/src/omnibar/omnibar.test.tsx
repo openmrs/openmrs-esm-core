@@ -3183,6 +3183,30 @@ describe('Omnibar with providers mounted through the slot', () => {
       );
     });
 
+    it('records a pick made before the recents have loaded', async () => {
+      const user = userEvent.setup();
+      const server = serveUserResource({ patientsVisited: jane.uuid });
+      const serve = mockOpenmrsFetch.getMockImplementation();
+      let recentsLoad: () => void;
+      const recentsLoaded = new Promise<void>((resolve) => (recentsLoad = resolve));
+      let reads = 0;
+      mockOpenmrsFetch.mockImplementation(async (url: string, init?: FetchConfig) => {
+        // The first read is the recents, which stay loading until the test lets them through.
+        if (url.includes('/user/user-uuid') && init?.method !== 'POST' && reads++ === 0) {
+          await recentsLoaded;
+        }
+        return serve(url, init);
+      });
+      mountProviders([{ name: 'omnibar-patient-search-provider', meta: recordLane, component: PatientSearchProvider }]);
+      renderWithFreshCache(<Omnibar />);
+      await user.click(screen.getByRole('combobox'));
+
+      act(() => choosePatient(firstUuid));
+
+      await waitFor(() => expect(server.userProperties).toEqual({ patientsVisited: `${firstUuid},${jane.uuid}` }));
+      recentsLoad();
+    });
+
     it('keeps saving visits after one save fails', async () => {
       const user = userEvent.setup();
       const server = serveUserResource({ patientsVisited: jane.uuid });
