@@ -2145,6 +2145,25 @@ describe('Omnibar with providers mounted through the slot', () => {
       expect(landedOn()).toBe(`/openmrs/spa/patient/${jane.uuid}/chart/`);
     });
 
+    it('opens the patient for a Luhn check-digit ID on Enter, not Query results', async () => {
+      const user = userEvent.setup();
+      const conceptsArrive = openChart([]);
+      const luhnJane = { ...jane, identifiers: [{ ...jane.identifiers[0], identifier: '12345-6' }] };
+      const chartFetch = mockOpenmrsFetch.getMockImplementation();
+      mockOpenmrsFetch.mockImplementation((url: string) =>
+        url.includes('/patient?')
+          ? Promise.resolve({ data: { results: [luhnJane] } } as FetchResponse)
+          : chartFetch(url),
+      );
+
+      await user.type(screen.getByRole('combobox', { name: /search this chart/i }), '12345-6');
+      const otherPatients = await screen.findByRole('group', { name: 'Other patients' });
+      await conceptsArrive();
+      expect(within(otherPatients).getByRole('option', { name: /jane doe/i })).toHaveAttribute('aria-selected', 'true');
+      await user.keyboard('{Enter}');
+      expect(landedOn()).toBe(`/openmrs/spa/patient/${jane.uuid}/chart/`);
+    });
+
     it('forgets the highlight when the field is cleared with its clear button', async () => {
       const user = userEvent.setup();
       window.history.pushState({}, '', `/openmrs/spa/patient/${chartPatient}/chart/Patient%20Summary`);
