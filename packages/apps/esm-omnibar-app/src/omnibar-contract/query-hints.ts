@@ -3,8 +3,20 @@ const identifierCharacters = /^[\p{L}\p{N}._/-]+$/u;
 const prefixedIdentifier = /^(?:mrn|patient|id)[._:/-]?\d/i;
 const codedIdentifier = /^(?:[\p{L}]{1,3}\d{3,}|[\p{L}]{1,5}[._:/-]\d{3,})$/iu;
 
+/**
+ * Cuts characters that match `trimmed` off the end of `text`, one code point at a time. A `[...]+$`
+ * regex does the same, but backtracks quadratically on a long run of them that isn't at the end.
+ */
+function trimEnd(text: string, trimmed: RegExp): string {
+  const characters = Array.from(text);
+  while (characters.length && trimmed.test(characters[characters.length - 1])) {
+    characters.pop();
+  }
+  return characters.join('');
+}
+
 function normalizeIdentifierToken(token: string): string {
-  return token.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}._/-]+$/gu, '');
+  return trimEnd(token.replace(/^[^\p{L}\p{N}]+/u, ''), /[^\p{L}\p{N}._/-]/u);
 }
 
 /**
@@ -17,7 +29,7 @@ function normalizeIdentifierToken(token: string): string {
  * isn't mounted for such a query at all.
  */
 export function looksLikeIdentifier(query: string): boolean {
-  const withoutQuestionMark = query.replace(/\?+$/, '').trim();
+  const withoutQuestionMark = trimEnd(query, /\?/).trim();
   if (uuidPattern.test(withoutQuestionMark) || /^\p{N}+$/u.test(withoutQuestionMark)) {
     return true;
   }
