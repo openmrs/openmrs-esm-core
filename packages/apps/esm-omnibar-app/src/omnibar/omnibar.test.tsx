@@ -153,6 +153,17 @@ describe('useResultCollector', () => {
     expect(result.current.selectable).toHaveLength(0);
   });
 
+  it('neither lists nor offers the results of an idle report, which the bar does not draw', () => {
+    const { result } = renderHook(() => useResultCollector('cd4', providers));
+
+    act(() => result.current.getReporter('patients')({ ...ready('cd4', 'Patients', ['hidden']), status: 'idle' }));
+    expect(result.current.listGroups).toHaveLength(0);
+    expect(result.current.selectable).toHaveLength(0);
+
+    act(() => result.current.getReporter('patients')(ready('cd4', 'Patients', ['shown'])));
+    expect(result.current.selectable.map((r) => r.id)).toEqual(['shown']);
+  });
+
   it('drops a report from a mount that was there before the chart changed', () => {
     const { result, rerender } = renderHook(({ contextKey }) => useResultCollector('q', providers, contextKey), {
       initialProps: { contextKey: 'patient:first' },
