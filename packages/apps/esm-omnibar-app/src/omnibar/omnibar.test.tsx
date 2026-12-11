@@ -41,6 +41,7 @@ import {
   executeTarget,
   getProviderOrder,
   type ProviderInfo,
+  targetNamesOtherPatient,
   useResultCollector,
 } from './omnibar.resource';
 import { OMNIBAR_QUERY_RESULTS_SLOT, type OmnibarViewMeta, withProviderBoundary } from '../omnibar-contract';
@@ -350,6 +351,25 @@ describe('scope and ordering', () => {
     expect(getProviderOrder({ order: 10, patientScopeOrder: 30 }, 'global')).toBe(10);
     expect(getProviderOrder({ order: 10, patientScopeOrder: 30 }, 'patient')).toBe(30);
     expect(getProviderOrder(undefined, 'patient')).toBe(100);
+  });
+});
+
+describe('targetNamesOtherPatient', () => {
+  const chartPatient = '4d6c2b1a-0000-4000-8000-000000000001';
+  const otherPatient = '9e8d7c6b-0000-4000-8000-000000000002';
+
+  it('reads the patient a link names in its path', () => {
+    expect(
+      targetNamesOtherPatient({ type: 'navigate', to: `/openmrs/spa/patient/${chartPatient}/chart` }, chartPatient),
+    ).toBe(false);
+    expect(
+      targetNamesOtherPatient({ type: 'navigate', to: `/openmrs/spa/patient/${otherPatient}/chart` }, chartPatient),
+    ).toBe(true);
+  });
+
+  it('counts a link navigate() would read as another path, such as one with the origin inside it, as another patient', () => {
+    const to = `/openmrs/spa/patient${window.location.origin}/${otherPatient}/chart`;
+    expect(targetNamesOtherPatient({ type: 'navigate', to }, chartPatient)).toBe(true);
   });
 });
 
