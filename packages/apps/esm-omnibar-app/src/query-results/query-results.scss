@@ -1,0 +1,124 @@
+@use '@carbon/colors';
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@carbon/themes';
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-05;
+  min-width: 0;
+  padding: 0 0 layout.$spacing-07;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-04;
+}
+
+.query {
+  @include type.type-style(heading-04);
+  color: themes.$text-primary;
+  overflow-wrap: anywhere;
+}
+
+.prompt,
+.empty {
+  @include type.type-style(body-01);
+  color: themes.$text-secondary;
+}
+
+.history {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: layout.$spacing-03;
+}
+
+.historyLabel {
+  @include type.type-style(label-01);
+  color: themes.$text-secondary;
+}
+
+.historyList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: layout.$spacing-03;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.historyItem {
+  @include type.type-style(body-compact-01);
+  max-width: 20rem;
+  padding: layout.$spacing-02 layout.$spacing-04;
+  border: 1px solid themes.$border-subtle-01;
+  border-radius: 1rem;
+  background: themes.$layer-01;
+  color: themes.$link-primary;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &:hover {
+    background: themes.$layer-hover-01;
+  }
+
+  &:focus-visible {
+    outline: 2px solid themes.$focus;
+    outline-offset: 1px;
+  }
+}
+
+// A slash command's label, before the query, as the bar's chip shows it.
+.commandChip {
+  @include type.type-style(label-01);
+  display: inline-block;
+  max-width: 12rem;
+  padding: 0 layout.$spacing-03;
+  border-radius: 1rem;
+  // The bar's command chip colours.
+  background-color: colors.$blue-10;
+  color: colors.$blue-80;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.refused {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: layout.$spacing-03;
+}
+
+.plainLink {
+  @include type.type-style(body-01);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: themes.$link-primary;
+  cursor: pointer;
+  text-align: start;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+
+  &:focus-visible {
+    outline: 2px solid themes.$focus;
+    outline-offset: 2px;
+  }
+}
+
+.views {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-06;
+}
+
+.view {
+  min-width: 0;
+}
