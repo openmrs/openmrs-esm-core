@@ -870,7 +870,12 @@ describe('Omnibar with providers mounted through the slot', () => {
     expect(screen.getByRole('option', { name: 'Ward' })).toBeInTheDocument();
     expect(screen.getByText('Couldn’t load results')).toBeInTheDocument();
     expect(showToast).not.toHaveBeenCalled();
-    expect(consoleError.mock.calls.flat().map(String).join('\n')).not.toMatch(/Jane Doe|100GEJ/);
+    // React logs every error a boundary catches, message included (React 19 in every build, React 18 in
+    // production), and nothing in the app can stop it. The omnibar's own logging must not add the message.
+    const ownCalls = consoleError.mock.calls.filter(
+      (args) => !args.some((arg) => String(arg).includes('The above error occurred in')),
+    );
+    expect(ownCalls.flat().map(String).join('\n')).not.toMatch(/Jane Doe|100GEJ/);
     expect(consoleError).toHaveBeenCalledWith('Omnibar provider Broken failed with Error');
     window.removeEventListener('error', ignore);
     settings.disableErrorCapturing = true;

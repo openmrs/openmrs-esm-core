@@ -300,7 +300,7 @@ The hint can promise more than a view keeps: a question longer than a model's ow
 
 ## Errors
 
-Extensions mount as separate parcels, so a boundary in the host can't catch a provider's errors. Wrap the provider in `withProviderBoundary(Provider, extensionName)`. A provider that throws while rendering or in an effect then shows "Couldn't load results" instead of raising the framework's error toast, and it gets another try on the next query. Mounted without the omnibar's props, as a misused slot would, it renders nothing. The console names the extension and the fixed word `Error`, never the error's message or name, which the provider chooses.
+Extensions mount as separate parcels, so a boundary in the host can't catch a provider's errors. Wrap the provider in `withProviderBoundary(Provider, extensionName)`. A provider that throws while rendering or in an effect then shows "Couldn't load results" instead of raising the framework's error toast, and it gets another try on the next query. Mounted without the omnibar's props, as a misused slot would, it renders nothing. The boundary's own console line names only the extension and the fixed word `Error`, never the error's message or name, which the provider chooses. React itself still logs every error a boundary catches, message included, so don't put patient data in an error's message.
 
 ## Versioning
 
