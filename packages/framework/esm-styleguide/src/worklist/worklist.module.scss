@@ -1,0 +1,72 @@
+@use '@carbon/layout';
+@use '@carbon/styles/scss/theme';
+@use '@carbon/styles/scss/utilities/focus-outline' as focus;
+@use '@carbon/type';
+@use '../vars' as *;
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-02;
+  width: 100%;
+  height: 100%;
+  padding: layout.$spacing-04;
+  background-color: $ui-01;
+  border: 1px solid $ui-03;
+  border-top-width: layout.$spacing-02;
+  color: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover:not(.selected) {
+    background-color: $ui-03;
+  }
+
+  &:focus-visible {
+    @include focus.focus-outline('outline');
+  }
+}
+
+.critical {
+  border-top-color: theme.$support-error;
+}
+
+.warning {
+  border-top-color: theme.$support-warning;
+}
+
+.selected {
+  @include brand-01(border-right-color);
+  @include brand-01(border-bottom-color);
+  @include brand-01(border-left-color);
+  box-shadow: inset 0 0 0 1px var(--brand-01);
+  background-color: $ui-02;
+
+  &.neutral {
+    @include brand-01(border-top-color);
+  }
+}
+
+.count {
+  @include type.type-style('heading-05');
+}
+
+.skeleton {
+  display: block;
+  width: 2rem;
+}
+
+.title {
+  @include type.type-style('body-compact-01');
+}
+
+.description {
+  @include type.type-style('helper-text-01');
+  color: $text-02;
+}
+
+.section {
+  background-color: $ui-02;
+  border: 1px solid $ui-03;
+}
