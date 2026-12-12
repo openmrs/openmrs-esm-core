@@ -27,5 +27,6 @@ describe('UserPanelSwitcher', () => {
     render(<UserPanelSwitcher />);
 
     expect(await screen.findByText(/Dr Healther Morgan/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^user$/i)).toBeInTheDocument();
   });
 });
