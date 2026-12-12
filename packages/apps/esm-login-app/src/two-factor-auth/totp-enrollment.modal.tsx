@@ -6,7 +6,6 @@ import {
   ModalBody,
   ModalFooter,
   ModalHeader,
-  TextInput,
   Form,
   CodeSnippet,
   ActionableNotification,
@@ -14,6 +13,7 @@ import {
 } from '@carbon/react';
 import { refetchCurrentUser, showSnackbar, OpenmrsFetchError } from '@openmrs/esm-framework';
 import { initiateTotpEnrollment, verifyTotpEnrollment } from './two-factor-auth.resource';
+import VerificationCodeInput from './verification-challenge/verification-code-input.component';
 import styles from './totp-enrollment.modal.scss';
 
 interface TotpEnrollmentProps {
@@ -153,16 +153,15 @@ const TotpEnrollment: React.FC<TotpEnrollmentProps> = ({ close }) => {
               </div>
             </div>
             <div className={styles.inputCode}>
-              <TextInput
-                id="verification-code"
-                labelText={t('enterVerificationCode', 'Enter 6-digit code from your app')}
+              <VerificationCodeInput
+                value={verificationCode}
+                onChange={setVerificationCode}
+                label={t('enterVerificationCode', 'Enter 6-digit code from your app')}
                 helperText={t(
                   'codeExpiryWarning',
                   'Code expires after 30 seconds. If it is rejected, wait for the next one.',
                 )}
-                inputMode="numeric"
-                maxLength={6}
-                value={verificationCode}
+                invalid={!!verificationError}
                 invalidText={
                   verificationError ? (
                     <span>
@@ -179,11 +178,7 @@ const TotpEnrollment: React.FC<TotpEnrollmentProps> = ({ close }) => {
                     </span>
                   ) : null
                 }
-                invalid={!!verificationError}
-                onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, ''))}
                 disabled={submittingVerificationCode}
-                autoComplete="one-time-code"
-                required
               />
             </div>
           </div>
