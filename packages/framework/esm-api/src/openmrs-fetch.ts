@@ -38,6 +38,19 @@ export function makeUrl(path: string) {
 }
 
 /**
+ * Whether `requestUrl` is on the same origin as the API at `apiPath` (under the OpenMRS base)
+ * and its path is that API's path or below it. Paths are compared with repeated slashes
+ * collapsed, because pagination links may omit the extra slash introduced by an openmrsBase
+ * with a trailing slash.
+ */
+function isUnderApiPath(requestUrl: URL, apiPath: string) {
+  const apiUrl = new URL(makeUrl(apiPath), window.location.href);
+  const requestPath = requestUrl.pathname.replace(/\/{2,}/g, '/');
+  const basePath = apiUrl.pathname.replace(/\/{2,}/g, '/');
+  return requestUrl.origin === apiUrl.origin && (requestPath === basePath || requestPath.startsWith(`${basePath}/`));
+}
+
+/**
  * Moves a link the server returned, such as a next-page link, onto the origin OpenMRS is reached at (by
  * default that of `window.openmrsBase`). The backend can name an origin the browser cannot reach, such as
  * its own port behind a frontend proxy. A link whose path is not under the OpenMRS web services path is
@@ -152,15 +165,11 @@ export function openmrsFetch<T = any>(path: string, fetchInit: FetchConfig = {})
   // header. Returning that header is useful when using the API, but
   // not from a UI.
   let isRestRequest = false;
+  let isFhirRequest = false;
   try {
     const requestUrl = new URL(url, window.location.href);
-    const restUrl = new URL(makeUrl(restBaseUrl), window.location.href);
-    // Compare normalized paths without changing the outgoing URL. Pagination links
-    // may omit the extra slash introduced by an openmrsBase with a trailing slash.
-    const requestPath = requestUrl.pathname.replace(/\/{2,}/g, '/');
-    const restPath = restUrl.pathname.replace(/\/{2,}/g, '/');
-    isRestRequest =
-      requestUrl.origin === restUrl.origin && (requestPath === restPath || requestPath.startsWith(`${restPath}/`));
+    isRestRequest = isUnderApiPath(requestUrl, restBaseUrl);
+    isFhirRequest = isUnderApiPath(requestUrl, fhirBaseUrl);
   } catch {
     // Let native fetch reject malformed URLs instead of throwing synchronously here.
   }
@@ -182,8 +191,10 @@ export function openmrsFetch<T = any>(path: string, fetchInit: FetchConfig = {})
     }
   }
 
-  if (path.startsWith(fhirBaseUrl)) {
-    const urlUrl = new URL(url, window.location.toString());
+  // Covers both relative FHIR paths and absolute next-page links, which the server
+  // returns without the _summary parameter of the first request.
+  if (isFhirRequest) {
+    const urlUrl = new URL(url, window.location.href);
     if (!urlUrl.searchParams.has('_summary')) {
       urlUrl.searchParams.set('_summary', 'data');
       url = urlUrl.toString();
