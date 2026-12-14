@@ -42,7 +42,7 @@ Each app package has: `rspack.config.js` (one-liner importing shared config), `v
 
 **Package manager:** Yarn 4.10.3 (Berry). The repo uses `nodeLinker: node-modules`. Always use `yarn`, never `npm`.
 
-**Node.js:** Version 20 for CI builds, 22 for E2E. Node 20+ works locally.
+**Node.js:** Version 22.
 
 ### Bootstrap (required before building or testing)
 
