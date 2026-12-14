@@ -30,6 +30,8 @@ describe('looksLikeIdentifier', () => {
     ['a page', 'patient lists'],
     ['an ISO date', '2024-05-01'],
     ['a date in a question', 'bp on 01-05-2024'],
+    ['an ISO date in Arabic-Indic digits in a question', 'bp on ٢٠٢٤-٠٥-٠١'],
+    ['a date in Devanagari digits in a question', 'weight on १२-०५-२०२४'],
     ['a blood pressure', '120/80'],
     ['a short hyphenated number in a question', 'show chart 1234-5'],
   ])('is false for %s: %j', (_, query) => {
