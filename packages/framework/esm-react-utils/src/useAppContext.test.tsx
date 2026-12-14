@@ -93,6 +93,35 @@ describe('useAppContext', () => {
     expect(consumerElement).toHaveTextContent('UNDEFINED');
   });
 
+  it('returns undefined to a consumer with a stable selector after the namespace owner unmounts', () => {
+    const selectValue = (state: Readonly<TestContext> | null) => state?.value;
+
+    const Producer = () => {
+      useDefineAppContext<TestContext>(namespace, { value: 'v', count: 1 });
+      return null;
+    };
+
+    const Consumer = () => {
+      const value = useAppContext<TestContext, string | undefined>(namespace, selectValue);
+      return <div data-testid="consumer-value">{value ?? 'UNDEFINED'}</div>;
+    };
+
+    const Host = ({ showProducer }: { showProducer: boolean }) => (
+      <>
+        {showProducer && <Producer />}
+        <Consumer />
+      </>
+    );
+
+    const { rerender } = render(<Host showProducer />);
+
+    expect(screen.getByTestId('consumer-value')).toHaveTextContent('v');
+
+    rerender(<Host showProducer={false} />);
+
+    expect(screen.getByTestId('consumer-value')).toHaveTextContent('UNDEFINED');
+  });
+
   it('does not show undefined while one owner hands the namespace to another in the same commit', () => {
     const OwnerA = () => {
       useDefineAppContext<TestContext>(namespace, { value: 'a', count: 1 });
