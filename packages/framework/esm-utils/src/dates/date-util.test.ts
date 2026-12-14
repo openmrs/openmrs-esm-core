@@ -97,7 +97,8 @@ describe('ISO calendar dates', () => {
   });
 
   it('keeps date-only inputs on the same day behind UTC', () => {
-    vi.useRealTimers();
+    // 20:00 the day before in US/Pacific; a carried-over time of day formats as the next day under TZ=UTC.
+    vi.setSystemTime(new Date('2024-03-31T03:00:00Z'));
     timezoneMock.register('US/Pacific');
     try {
       const localReferenceDate = dayjs('2024-03-31T12:00:00');
