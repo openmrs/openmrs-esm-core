@@ -16,10 +16,11 @@ import {
 } from '@openmrs/esm-framework';
 // The framework mock re-exports this module, so this is the store getSessionStore returns.
 import { mockSessionStore } from '@openmrs/esm-api/mock';
-import { configSchema, type CommandConfig, type OmnibarConfig } from '../config-schema';
+import { configSchema, type CommandConfig, type Destination, type OmnibarConfig } from '../config-schema';
 import routes from '../routes.json';
 import en from '../../translations/en.json';
 import { takeSubmission } from '../query-results/submission';
+import DestinationsProvider from '../providers/destinations.provider';
 import Omnibar from './omnibar.extension';
 import {
   OMNIBAR_QUERY_RESULTS_SLOT,
@@ -101,13 +102,18 @@ const views = routes.extensions
   .map((extension) => ({ name: extension.name, meta: extension.meta as OmnibarViewMeta }));
 
 const withConfig = (
-  changes: { enterBehavior?: 'submit' | 'open-highlight'; commands?: Array<Partial<CommandConfig>> } = {},
+  changes: {
+    enterBehavior?: 'submit' | 'open-highlight';
+    commands?: Array<Partial<CommandConfig>>;
+    destinations?: OmnibarConfig['destinations'];
+  } = {},
 ) => {
   const defaults = getDefaultsFromConfigSchema(configSchema) as OmnibarConfig;
   vi.mocked(useConfig<OmnibarConfig>).mockReturnValue({
     ...defaults,
     queryResults: { ...defaults.queryResults, enterBehavior: changes.enterBehavior ?? 'submit' },
     commands: (changes.commands as Array<CommandConfig>) ?? defaults.commands,
+    destinations: changes.destinations ?? defaults.destinations,
   });
 };
 
@@ -1293,6 +1299,127 @@ describe('slash commands in the bar', () => {
 
       expect(screen.queryByText(line('Try /lab weight · /lab cd4'))).not.toBeInTheDocument();
       expect(screen.getByText(line('Try /patient mary'))).toBeInTheDocument();
+    });
+  });
+
+  describe('default destinations via /go and plain text', () => {
+    const withRealDestinations = () => {
+      const patients = recording('Patients', () => []);
+      const labs = recording('In this chart', () => []);
+      mount(
+        [
+          {
+            name: 'omnibar-patient-search-provider',
+            meta: metaFor('omnibar-patient-search-provider'),
+            component: patients.component,
+          },
+          {
+            name: 'omnibar-chart-lookup-provider',
+            meta: metaFor('omnibar-chart-lookup-provider'),
+            component: labs.component,
+          },
+          {
+            name: 'omnibar-destinations-provider',
+            meta: metaFor('omnibar-destinations-provider'),
+            component: DestinationsProvider,
+          },
+        ],
+        views,
+      );
+    };
+
+    it('opens RefApp default pages via /go, /open, /page, and plain text outside a chart', async () => {
+      const user = userEvent.setup();
+      withRealDestinations();
+      render(<Omnibar />);
+      const field = screen.getByRole('combobox');
+
+      await user.type(field, '/go ward');
+      expect(await screen.findByRole('option', { name: 'Ward' })).toBeInTheDocument();
+      await user.keyboard('{Enter}');
+      expect(landedOn()).toBe('/openmrs/spa/home/ward');
+
+      await user.clear(field);
+      await user.type(field, '/open appointments');
+      expect(await screen.findByRole('option', { name: 'Appointments' })).toBeInTheDocument();
+      await user.keyboard('{Enter}');
+      expect(landedOn()).toBe('/openmrs/spa/home/appointments');
+
+      await user.clear(field);
+      await user.type(field, '/page triage');
+      expect(await screen.findByRole('option', { name: 'Service queues' })).toBeInTheDocument();
+      await user.keyboard('{Enter}');
+      expect(landedOn()).toBe('/openmrs/spa/home/service-queues');
+
+      await user.clear(field);
+      await user.type(field, 'ward');
+      expect(await screen.findByRole('option', { name: 'Ward' })).toBeInTheDocument();
+      await user.keyboard('{Enter}');
+      expect(landedOn()).toBe('/openmrs/spa/home/ward');
+    });
+
+    it('opens RefApp default pages via /go and plain text inside a patient chart', async () => {
+      const user = userEvent.setup();
+      withRealDestinations();
+      inChart();
+      render(<Omnibar />);
+      const field = screen.getByRole('combobox');
+
+      await user.type(field, '/go ward');
+      expect(await screen.findByRole('option', { name: 'Ward' })).toHaveAttribute('aria-selected', 'true');
+      await user.keyboard('{Enter}');
+      expect(landedOn()).toBe('/openmrs/spa/home/ward');
+
+      await user.clear(field);
+      await user.type(field, 'ward');
+      await user.click(await screen.findByRole('option', { name: 'Ward' }));
+      expect(landedOn()).toBe('/openmrs/spa/home/ward');
+    });
+
+    it('turns off /go, /open and /page when { id: "go", enabled: false } while plain text still matches pages', async () => {
+      const user = userEvent.setup();
+      withConfig({ commands: [{ id: 'go', enabled: false }] });
+      withRealDestinations();
+      render(<Omnibar />);
+      const field = screen.getByRole('combobox');
+
+      await user.type(field, '/');
+      expect(screen.queryByRole('option', { name: /Pages/ })).not.toBeInTheDocument();
+
+      await user.type(field, 'go ward');
+      expect(screen.getByText(line('No command /go'))).toBeInTheDocument();
+      expect(screen.queryByRole('option', { name: 'Ward' })).not.toBeInTheDocument();
+
+      await user.clear(field);
+      await user.type(field, 'ward');
+      expect(await screen.findByRole('option', { name: 'Ward' })).toBeInTheDocument();
+      await user.keyboard('{Enter}');
+      expect(landedOn()).toBe('/openmrs/spa/home/ward');
+    });
+
+    it('uses replacement destinations from config in /go and plain text', async () => {
+      const user = userEvent.setup();
+      const customDestinations: Array<Destination> = [
+        {
+          label: 'Laboratory',
+          path: '${openmrsSpaBase}/laboratory',
+          description: '',
+          keywords: ['lab'],
+          privilege: '',
+        },
+      ];
+      withConfig({ destinations: customDestinations });
+      withRealDestinations();
+      render(<Omnibar />);
+      const field = screen.getByRole('combobox');
+
+      await user.type(field, '/go ward');
+      expect(screen.queryByRole('option', { name: 'Ward' })).not.toBeInTheDocument();
+
+      await user.type(screen.getByRole('combobox'), '{BackSpace}{BackSpace}{BackSpace}{BackSpace}laboratory');
+      expect(await screen.findByRole('option', { name: 'Laboratory' })).toBeInTheDocument();
+      await user.keyboard('{Enter}');
+      expect(landedOn()).toBe('/openmrs/spa/laboratory');
     });
   });
 });
