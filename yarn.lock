@@ -3799,6 +3799,7 @@ __metadata:
     "@openmrs/esm-api": "workspace:*"
     "@openmrs/esm-config": "workspace:*"
     "@openmrs/esm-extensions": "workspace:*"
+    "@openmrs/esm-feature-flags": "workspace:*"
     "@openmrs/esm-framework": "workspace:*"
     "@openmrs/esm-routes": "workspace:*"
     "@openmrs/esm-utils": "workspace:*"
