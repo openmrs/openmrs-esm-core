@@ -1,4 +1,4 @@
-import { Parser as TarParser } from 'tar';
+import { TarReader } from 'tar';
 import { posix } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -17,7 +17,7 @@ const maxUncompressedSize = 512 * 1024 * 1024;
 
 /**
  * Entry names come straight from the archive headers, i.e. from whoever built the tarball, and
- * node-tar's `Parser` hands them back verbatim.
+ * node-tar hands them back verbatim.
  *
  * @param rawPath The entry name as recorded in the tar header
  * @returns The normalised, root-relative path to key the entry under
@@ -72,52 +72,80 @@ function limitSize(limit: number): Transform {
  * Note that directory entries appear in the map too, keyed with a trailing slash and holding no
  * content.
  *
- * @param stream The gzipped tarball to read
+ * @param input The gzipped tarball to read
  * @param maxSize The decompressed size to stop reading at
  * @returns The contents of the archive, keyed by path
  */
 export async function untar(
-  stream: NodeJS.ReadableStream,
+  input: AsyncIterable<Uint8Array>,
   maxSize: number = maxUncompressedSize,
 ): Promise<PackageFiles> {
   const files: PackageFiles = {};
-  const contents: Array<Promise<void>> = [];
-  let entryError: unknown;
 
-  const parser = new TarParser({
-    // every warning this parser emits means the archive is malformed or damaged; without strict a
+  // tar stops decompressing at the end-of-archive marker, before the gzip trailer, so we gunzip
+  // ourselves to have the checksum verified and every decompressed byte counted
+  await pipeline(input, createGunzip(), limitSize(maxSize), async (tarData: AsyncIterable<Buffer>) => {
+    const chunks = tarData[Symbol.asyncIterator]();
+    let read = 0;
+    let head = Buffer.alloc(0);
+    let lastChunk = Buffer.alloc(0);
+    // tar also releases its input at that marker, which would destroy the stream before the
+    // trailer is read, so tar gets an iterator it cannot close
+    const tarInput = {
+      [Symbol.asyncIterator]: () => ({
+        next: async () => {
+          const result = await chunks.next();
+          if (!result.done) {
+            read += result.value.length;
+            lastChunk = result.value;
+
+            // tar decompresses gzip it finds inside the tarball itself, skipping our size limit and
+            // trailer check; npm pack never produces it, so refuse it
+            if (head.length < 2) {
+              head = Buffer.concat([head, result.value]).subarray(0, 2);
+
+              if (head[0] === 0x1f && head[1] === 0x8b) {
+                throw new Error('Refusing to read a tarball that is compressed more than once.');
+              }
+            }
+          }
+          return result;
+        },
+      }),
+    };
+
+    // every warning the parser raises means the archive is malformed or damaged; without strict a
     // tarball truncated mid-entry reads as a short file with no error at all
-    strict: true,
-    onReadEntry: (entry) => {
-      let path: string;
+    const reader = new TarReader(tarInput, { strict: true });
 
-      try {
-        path = normalizeEntryPath(entry.path);
-      } catch (err) {
-        // throwing from here surfaces as a failure in the pipeline's own teardown rather than as
-        // this error, so hold onto it and report it once the archive has been read
-        entryError ??= err;
-        entry.resume();
-        return;
+    for await (const entry of reader) {
+      const path = normalizeEntryPath(entry.path);
+      const content = await entry.bytes();
+      files[path] = Buffer.from(content.buffer, content.byteOffset, content.byteLength);
+    }
+
+    // tar ends the archive at the first zero block, but a real end-of-archive marker is two, so a
+    // second block that isn't zero means entries were hidden behind a lone one. tar stops as soon
+    // as it reads that zero block, so the bytes after it start in the last chunk it was given.
+    let unchecked = 512;
+    const checkAfterEnd = (chunk: Buffer) => {
+      const block = chunk.subarray(0, unchecked);
+      unchecked -= block.length;
+
+      if (block.some((byte) => byte !== 0)) {
+        throw new Error('Refusing to read an archive with entries after a lone zero block.');
       }
+    };
 
-      // the rejection handler is attached here, rather than by awaiting below, so that an entry
-      // interrupted by a failure further up the pipeline never rejects unhandled
-      contents.push(
-        entry.concat().then(
-          (content) => void (files[path] = content),
-          (err) => void (entryError ??= err),
-        ),
-      );
-    },
+    checkAfterEnd(lastChunk.subarray(lastChunk.length - (read - reader.parser.offset)));
+
+    // read to the end so that gunzip checks the trailer
+    for (let result = await chunks.next(); !result.done; result = await chunks.next()) {
+      if (unchecked > 0) {
+        checkAfterEnd(result.value);
+      }
+    }
   });
-
-  await pipeline(stream, createGunzip(), limitSize(maxSize), parser);
-  await Promise.all(contents);
-
-  if (entryError) {
-    throw entryError;
-  }
 
   return files;
 }
