@@ -47,11 +47,13 @@ export function registerContext<T extends NonNullable<object> = NonNullable<obje
  */
 export function unregisterContext(namespace: string) {
   contextStore.setState((state) => {
-    if (namespace in state) {
-      delete state[namespace];
+    if (!(namespace in state)) {
+      return state;
     }
-    return state;
-  });
+
+    const { [namespace]: _removed, ...rest } = state;
+    return rest;
+  }, true);
 }
 
 /**
