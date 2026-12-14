@@ -61,6 +61,9 @@ describe('useAppContext', () => {
   });
 
   it('returns undefined in a consumer that stays mounted after the namespace owner unmounts', () => {
+    // When the component that owns a namespace via useDefineAppContext
+    // unmounts while a consumer is still mounted, the consumer must observe
+    // undefined — not a frozen empty object that silently hides the absence.
     const Producer = () => {
       useDefineAppContext<TestContext>(namespace, { value: 'v', count: 1 });
       return null;
