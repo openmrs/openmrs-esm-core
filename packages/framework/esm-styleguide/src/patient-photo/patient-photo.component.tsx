@@ -23,6 +23,50 @@ function getInitials(name: string, maxInitials = 3): string {
 }
 
 /**
+ * Resolves a stored patient photo link to a normalized same-origin path (preserving query params).
+ * Rejects protocol-relative (`//`), cross-origin, non-http(s), and malformed URLs so crafted
+ * attachments cannot trigger off-origin requests through `img.src`.
+ */
+function resolveSameOriginImageSrc(rawSrc: string): string | null {
+  const trimmed = rawSrc.trim();
+  if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('\\\\') || trimmed.startsWith('/\\')) {
+    return null;
+  }
+
+  let base: URL;
+  try {
+    base = new URL(window.location.origin);
+  } catch {
+    return null;
+  }
+
+  if (base.protocol !== 'http:' && base.protocol !== 'https:') {
+    return null;
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed, base);
+  } catch {
+    return null;
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return null;
+  }
+
+  if (parsed.origin !== base.origin) {
+    return null;
+  }
+
+  if (parsed.pathname.startsWith('//') || parsed.pathname.startsWith('/\\')) {
+    return null;
+  }
+
+  return `${parsed.pathname}${parsed.search}`;
+}
+
+/**
  * A component which displays the patient photo https://zeroheight.com/23a080e38/p/6663f3-patient-header. If there is no photo, it will display a generated avatar. The default size is 56px.
  */
 export function PatientPhoto({ patientUuid, patientName, alt }: PatientPhotoProps) {
@@ -32,9 +76,9 @@ export function PatientPhoto({ patientUuid, patientName, alt }: PatientPhotoProp
   const pattern = useMemo(() => GeoPattern.generate(patientUuid), [patientUuid]);
 
   useEffect(() => {
-    if (photo?.imageSrc) {
-      const imageSrc = new URL(photo.imageSrc, window.location.origin).pathname;
+    const imageSrc = photo?.imageSrc ? resolveSameOriginImageSrc(photo.imageSrc) : null;
 
+    if (imageSrc) {
       setIsValidating(true);
       let cancelled = false;
       const img = new Image();

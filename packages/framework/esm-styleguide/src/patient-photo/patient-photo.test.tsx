@@ -184,4 +184,76 @@ describe('PatientPhoto', () => {
     // Restore the original Image constructor
     window.Image = originalImage;
   });
+
+  it('normalizes same-origin absolute photo URLs to relative path with query string', async () => {
+    const originalImage = window.Image;
+    try {
+      let requestedSrc: string | null = null;
+      const mockImage = function () {
+        return {
+          onload: null,
+          _src: '',
+          get src() {
+            return this._src;
+          },
+          set src(value: string) {
+            this._src = value;
+            requestedSrc = value;
+            setTimeout(() => {
+              if (this.onload) {
+                this.onload.call(this, new Event('load'));
+              }
+            }, 0);
+          },
+        };
+      };
+      window.Image = mockImage as any;
+
+      mockUsePatientPhoto.mockReturnValue({
+        isLoading: false,
+        data: {
+          imageSrc: `${window.location.origin}/openmrs/ws/rest/v1/obs/123/value?v=default`,
+          dateTime: '2024-01-01',
+        },
+        error: undefined,
+      });
+
+      render(<PatientPhoto patientUuid={patientUuid} patientName={patientName} />);
+
+      const avatarImage = await screen.findByRole('img', { name: 'Profile photo of Freddy Mercury' });
+      expect(requestedSrc).toBe('/openmrs/ws/rest/v1/obs/123/value?v=default');
+      expect(avatarImage).toHaveAttribute('src', '/openmrs/ws/rest/v1/obs/123/value?v=default');
+    } finally {
+      window.Image = originalImage;
+    }
+  });
+
+  it.each([
+    ['protocol-relative URL', '//evil.example/pixel.png'],
+    ['same-origin URL with protocol-relative pathname', `${window.location.origin}//evil.example/pixel.png`],
+    ['same-origin URL with backslash-prefixed pathname', `${window.location.origin}/\\evil.example/pixel.png`],
+    ['cross-origin absolute URL', 'https://evil.example/pixel.png'],
+    ['non-http(s) data URL', 'data:image/png;base64,iVBORw0KGgo='],
+    ['non-http(s) javascript URL', 'javascript:alert(1)'],
+    ['malformed URL', 'http://['],
+  ])('rejects %s without loading an Image and renders placeholder', (_label, unsafeSrc) => {
+    const originalImage = window.Image;
+    try {
+      const imageSpy = vi.fn();
+      window.Image = imageSpy as any;
+
+      mockUsePatientPhoto.mockReturnValue({
+        isLoading: false,
+        data: { imageSrc: unsafeSrc, dateTime: '2024-01-01' },
+        error: undefined,
+      });
+
+      render(<PatientPhoto patientUuid={patientUuid} patientName={patientName} />);
+
+      expect(imageSpy).not.toHaveBeenCalled();
+      expect(screen.getByLabelText('Photo placeholder for Freddy Mercury')).toBeInTheDocument();
+    } finally {
+      window.Image = originalImage;
+    }
+  });
 });
