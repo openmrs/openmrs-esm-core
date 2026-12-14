@@ -275,6 +275,15 @@ describe('FHIR _summary parameter', () => {
     },
   );
 
+  it.each(['/ws/fhir2/R4/Observation?_elements=code,value', `${nextPageLink}&_elements=code,value`])(
+    'does not add _summary when %s has _elements',
+    (path) => {
+      openmrsFetch(path);
+
+      expect(mockFetch.mock.calls[0][0]).not.toContain('_summary');
+    },
+  );
+
   it('adds _summary=data to next-page links when openmrsBase has a trailing slash', () => {
     window.openmrsBase = '/openmrs/';
 

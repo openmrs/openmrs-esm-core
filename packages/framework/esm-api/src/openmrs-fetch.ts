@@ -192,10 +192,11 @@ export function openmrsFetch<T = any>(path: string, fetchInit: FetchConfig = {})
   }
 
   // Covers both relative FHIR paths and absolute next-page links, which the server
-  // returns without the _summary parameter of the first request.
+  // returns without the _summary parameter of the first request. The server rejects
+  // _summary combined with _elements, so requests with _elements are left alone.
   if (isFhirRequest) {
     const urlUrl = new URL(url, window.location.href);
-    if (!urlUrl.searchParams.has('_summary')) {
+    if (!urlUrl.searchParams.has('_summary') && !urlUrl.searchParams.has('_elements')) {
       urlUrl.searchParams.set('_summary', 'data');
       url = urlUrl.toString();
     }
