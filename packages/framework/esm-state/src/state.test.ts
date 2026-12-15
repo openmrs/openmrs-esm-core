@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createStore } from 'zustand/vanilla';
 import { createGlobalStore, registerGlobalStore, getGlobalStore, subscribeTo } from './state';
 
@@ -527,5 +527,55 @@ describe('subscribeTo', () => {
 
       expect(handler).toHaveBeenCalledWith({ value: null });
     });
+  });
+});
+
+describe('storage types', () => {
+  function createMemoryStorage(): Storage {
+    const entries = new Map<string, string>();
+    return {
+      get length() {
+        return entries.size;
+      },
+      key: (index: number) => [...entries.keys()][index] ?? null,
+      getItem: (key: string) => entries.get(key) ?? null,
+      setItem: (key: string, value: string) => void entries.set(key, String(value)),
+      removeItem: (key: string) => void entries.delete(key),
+      clear: () => entries.clear(),
+    };
+  }
+
+  let sessionStorageMock: Storage;
+  let localStorageMock: Storage;
+
+  beforeEach(() => {
+    sessionStorageMock = createMemoryStorage();
+    localStorageMock = createMemoryStorage();
+    vi.stubGlobal('sessionStorage', sessionStorageMock);
+    vi.stubGlobal('localStorage', localStorageMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('should not persist state when the storage type is none', () => {
+    const storeName = getUniqueStoreName('none-store');
+
+    const store = createGlobalStore(storeName, { count: 0 }, 'none');
+    store.setState({ count: 1 });
+
+    expect(sessionStorageMock.getItem(storeName)).toBeNull();
+    expect(localStorageMock.getItem(storeName)).toBeNull();
+  });
+
+  it('should persist state to sessionStorage when the storage type is sessionStorage', () => {
+    const storeName = getUniqueStoreName('session-store');
+
+    const store = createGlobalStore(storeName, { count: 0 }, 'sessionStorage');
+    store.setState({ count: 2 });
+
+    expect(JSON.parse(sessionStorageMock.getItem(storeName) ?? '{}').state).toEqual({ count: 2 });
+    expect(localStorageMock.getItem(storeName)).toBeNull();
   });
 });
