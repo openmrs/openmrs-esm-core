@@ -81,6 +81,7 @@ describe('OpenMRS Expression Extractor', () => {
       '2ndDose',
     ]);
     expect(extractVariableNames('`${3rdDose}`', allowDigitLeadingIdentifiers)).toEqual(['3rdDose']);
+    expect(extractVariableNames('`1stVisit ${1stVisit}`', allowDigitLeadingIdentifiers)).toEqual(['1stVisit']);
     // `1e` only looks like a number when `-2ndDose` follows it
     expect(extractVariableNames('1e-2ndDose', allowDigitLeadingIdentifiers)).toEqual(['1e', '2ndDose']);
   });

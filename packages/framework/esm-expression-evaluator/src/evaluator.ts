@@ -804,23 +804,12 @@ function visitNewExpression(expression: NewExpression, context: EvaluationContex
 
 function visitTemplateLiteral(expression: TemplateLiteral, context: EvaluationContext) {
   const expressions: Array<unknown> = expression.expressions?.map(handleNullableExpression(context)) ?? [];
-  const quasis: Array<{ tail: boolean; value: unknown }> =
-    expression.quasis?.map(handleNullableExpression(context)) ?? [];
-  return (
-    quasis
-      .filter((q) => !q.tail)
-      .map((q) => q.value)
-      .join('') +
-    expressions.join('') +
-    quasis
-      .filter((q) => q.tail)
-      .map((q) => q.value)
-      .join('')
-  );
+  const quasis = expression.quasis?.map((quasi) => visitTemplateElement(quasi, context)) ?? [];
+  return quasis.map((quasi, index) => quasi.value + (expressions[index] ?? '')).join('');
 }
 
 function visitTemplateElement(expression: TemplateElement, context: EvaluationContext) {
-  return { value: expression.cooked, tail: expression.tail };
+  return { value: expression.value.cooked, tail: expression.tail };
 }
 
 function visitIdentifier(expression: jsep.Identifier, context: EvaluationContext) {

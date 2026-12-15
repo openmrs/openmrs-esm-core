@@ -256,6 +256,13 @@ describe('OpenMRS Expression Evaluator', () => {
     expect(evaluate('`${a.b}`', { a: { b: 'string' } })).toBe('string');
   });
 
+  it('should keep the text around template interpolations in order', () => {
+    expect(evaluate('`1stVisit ${1stVisit} is here`', { '1stVisit': 7 }, allowDigitLeadingIdentifiers)).toBe(
+      '1stVisit 7 is here',
+    );
+    expect(evaluate('`a${x}b${y}c`', { x: 1, y: 2 })).toBe('a1b2c');
+  });
+
   it('should support new Date()', () => {
     expect(evaluate('new Date().getTime()')).toBeLessThanOrEqual(new Date().getTime());
   });
