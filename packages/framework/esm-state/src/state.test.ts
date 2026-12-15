@@ -597,4 +597,13 @@ describe('storage types', () => {
 
     expect(store.getState().count).toBe(7);
   });
+
+  it('should persist on-demand stores created by getGlobalStore with a localStorage fallback', () => {
+    const storeName = getUniqueStoreName('local-fallback-store');
+
+    const store = getGlobalStore(storeName, { count: 0 }, 'localStorage');
+    store.setState({ count: 4 });
+
+    expect(JSON.parse(localStorageMock.getItem(storeName) ?? '{}').state).toEqual({ count: 4 });
+  });
 });
