@@ -53,11 +53,11 @@ export class OmnibarPage {
 
     if (await input.isVisible()) {
       await input.click();
-      return input;
+    } else {
+      await trigger.click();
+      await input.waitFor({ state: 'visible' });
     }
 
-    await trigger.click();
-    await input.waitFor({ state: 'visible' });
     return input;
   }
 
