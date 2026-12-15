@@ -3601,14 +3601,20 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@openmrs/esm-feature-flags@workspace:packages/framework/esm-feature-flags"
   dependencies:
+    "@openmrs/esm-config": "workspace:*"
     "@openmrs/esm-globals": "workspace:*"
     "@openmrs/esm-state": "workspace:*"
     "@swc/cli": "npm:0.8.2"
     "@swc/core": "npm:1.16.22"
+    "@vitest/coverage-v8": "npm:^4.1.2"
     concurrently: "npm:^9.2.1"
+    cross-env: "npm:^10.1.0"
+    happy-dom: "npm:^20.6.0"
     rimraf: "npm:^6.1.4"
     single-spa: "npm:^6.0.3"
+    vitest: "npm:^4.1.2"
   peerDependencies:
+    "@openmrs/esm-config": "workspace:^"
     "@openmrs/esm-globals": "workspace:^"
     "@openmrs/esm-state": "workspace:^"
     single-spa: 6.x

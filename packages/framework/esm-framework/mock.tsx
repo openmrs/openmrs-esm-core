@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import dayjs from 'dayjs';
 import { vi } from 'vitest';
+import type { FeatureFlagsStore } from '@openmrs/esm-feature-flags';
 import type {} from '@openmrs/esm-globals';
+import { createGlobalStore } from '@openmrs/esm-state/mock';
 import * as utils from '@openmrs/esm-utils/mock';
 
 window.i18next = { ...window.i18next, language: 'en' };
@@ -55,9 +57,14 @@ export const reportError = vi.fn().mockImplementation((error) => {
 });
 
 /* esm-feature-flags */
+export const featureFlagsStore = createGlobalStore<FeatureFlagsStore>('feature-flags', { flags: {} });
 export const registerFeatureFlags = vi.fn();
+export const registerFeatureFlag = vi.fn();
 export const getFeatureFlag = vi.fn().mockReturnValue(true);
 export const subscribeToFeatureFlag = vi.fn((name: string, callback) => callback(true));
+export const setFeatureFlag = vi.fn();
+export const cleanupObsoleteFeatureFlags = vi.fn();
+export const setupFeatureFlags = vi.fn();
 
 /* esm-navigation */
 export { interpolateUrl, interpolateString } from '@openmrs/esm-navigation';

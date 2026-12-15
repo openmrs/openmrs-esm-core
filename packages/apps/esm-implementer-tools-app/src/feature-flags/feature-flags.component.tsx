@@ -9,6 +9,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  Tag,
   Toggle,
 } from '@carbon/react';
 import { useStore } from '@openmrs/esm-framework';
@@ -40,13 +41,14 @@ export function FeatureFlags() {
   const rows = useMemo(() => {
     return Object.entries(flags)
       .sort(([ka, va], [kb, vb]) => {
-        return (va.label ?? ka).localeCompare(vb.label || kb);
+        return (va.label || ka).localeCompare(vb.label || kb);
       })
-      .map(([name, { enabled, label, description }]) => ({
+      .map(([name, { enabled, label, description, isSiteConfigured }]) => ({
         name,
         enabled,
-        label,
+        label: label || name,
         description,
+        isSiteConfigured: Boolean(isSiteConfigured),
       }));
   }, [flags]);
 
@@ -77,14 +79,32 @@ export function FeatureFlags() {
                         <span>{flag.description}</span>
                       </TableCell>
                       <TableCell>
-                        <Toggle
-                          id={`feature-flag-${flag.name}-toggle`}
-                          aria-labelledby={`flag-label-${flag.name}`}
-                          labelText="" // using aria-labelledby instead
-                          hideLabel={true}
-                          toggled={flag.enabled}
-                          onToggle={() => setFeatureFlag(flag.name, !flag.enabled)}
-                        />
+                        <div className={styles.toggleCell}>
+                          <Toggle
+                            id={`feature-flag-${flag.name}-toggle`}
+                            aria-labelledby={`flag-label-${flag.name}`}
+                            aria-describedby={flag.isSiteConfigured ? `flag-site-config-${flag.name}` : undefined}
+                            labelText="" // using aria-labelledby instead
+                            hideLabel={true}
+                            disabled={flag.isSiteConfigured}
+                            toggled={flag.enabled}
+                            onToggle={() => {
+                              if (!flag.isSiteConfigured) {
+                                setFeatureFlag(flag.name, !flag.enabled);
+                              }
+                            }}
+                          />
+                          {flag.isSiteConfigured ? (
+                            <Tag
+                              id={`flag-site-config-${flag.name}`}
+                              className={styles.siteConfigTag}
+                              type="blue"
+                              size="sm"
+                            >
+                              {t('setBySiteConfiguration', 'Set by site configuration')}
+                            </Tag>
+                          ) : null}
+                        </div>
                       </TableCell>
                     </TableRow>
                   </Fragment>

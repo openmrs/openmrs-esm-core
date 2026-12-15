@@ -1,5 +1,12 @@
 /** @module @category Feature Flags */
+import { type ConfigObject, defineConfigSchema, getConfigStore } from '@openmrs/esm-config';
 import { getGlobalStore } from '@openmrs/esm-state';
+import { featureFlagsConfigSchema } from './config-schema';
+
+export const featureFlagsModuleName = '@openmrs/esm-feature-flags';
+
+const featureFlagLocalStoragePrefix = 'openmrs:feature-flag:';
+const featureFlagMetaLocalStoragePrefix = 'openmrs:feature-flag-meta:';
 
 export interface FeatureFlagsStore {
   flags: { [flagName: string]: FeatureFlag };
@@ -9,6 +16,11 @@ export interface FeatureFlag {
   enabled: boolean;
   label: string;
   description: string;
+  /**
+   * Whether the flag is currently controlled by site configuration
+   * (`@openmrs/esm-feature-flags` config `featureFlags`).
+   */
+  isSiteConfigured?: boolean;
 }
 
 const initialFeatureFlags = { flags: getFeatureFlagsFromLocalStorage() };
@@ -16,29 +28,209 @@ const initialFeatureFlags = { flags: getFeatureFlagsFromLocalStorage() };
 /** @internal */
 export const featureFlagsStore = getGlobalStore<FeatureFlagsStore>('feature-flags', initialFeatureFlags);
 
+const registeredFlagNames = new Set<string>();
+let siteConfigFlags: Record<string, boolean> = {};
+let isSubscribedToConfig = false;
+
 featureFlagsStore.subscribe((state) => {
   for (const [flagName, flag] of Object.entries(state.flags)) {
-    localStorage.setItem(`openmrs:feature-flag:${flagName}`, flag.enabled.toString());
-    localStorage.setItem(
-      `openmrs:feature-flag-meta:${flagName}`,
-      JSON.stringify({ label: flag.label, description: flag.description }),
-    );
+    // Never overwrite the user's browser preference while a site config override is active,
+    // so removing a temporary or site override can fall back to the prior localStorage state.
+    if (!flag.isSiteConfigured && !Object.hasOwn(siteConfigFlags, flagName)) {
+      writeLocalStorageFlag(flagName, flag.enabled, flag.label, flag.description);
+    } else if (hasLocalStorageFlag(flagName) && (flag.label || flag.description)) {
+      writeLocalStorageFlagMeta(flagName, flag.label, flag.description);
+    }
   }
 });
 
-function getFeatureFlagsFromLocalStorage() {
-  const flags: FeatureFlagsStore['flags'] = {};
-  for (const key of Object.keys(localStorage)) {
-    if (key.startsWith('openmrs:feature-flag:')) {
-      const flagName = key.replace('openmrs:feature-flag:', '');
-      const meta = JSON.parse(localStorage.getItem(`openmrs:feature-flag-meta:${flagName}`) || '{}');
-      flags[flagName] = {
-        enabled: localStorage.getItem(key) === 'true',
-        ...meta,
-      };
+function hasLocalStorageFlag(flagName: string): boolean {
+  try {
+    return localStorage.getItem(`${featureFlagLocalStoragePrefix}${flagName}`) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function readLocalStorageFlag(flagName: string): boolean | undefined {
+  try {
+    const value = localStorage.getItem(`${featureFlagLocalStoragePrefix}${flagName}`);
+    if (value === null) {
+      return undefined;
     }
+    return value === 'true';
+  } catch {
+    return undefined;
+  }
+}
+
+function writeLocalStorageFlag(flagName: string, enabled: boolean, label: string, description: string) {
+  try {
+    localStorage.setItem(`${featureFlagLocalStoragePrefix}${flagName}`, enabled.toString());
+    writeLocalStorageFlagMeta(flagName, label, description);
+  } catch {
+    // localStorage may not be available in all environments
+  }
+}
+
+function writeLocalStorageFlagMeta(flagName: string, label: string, description: string) {
+  try {
+    localStorage.setItem(`${featureFlagMetaLocalStoragePrefix}${flagName}`, JSON.stringify({ label, description }));
+  } catch {
+    // localStorage may not be available in all environments
+  }
+}
+
+function getFeatureFlagsFromLocalStorage(): FeatureFlagsStore['flags'] {
+  const flags: FeatureFlagsStore['flags'] = {};
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith(featureFlagLocalStoragePrefix)) {
+        const flagName = key.replace(featureFlagLocalStoragePrefix, '');
+        let meta: Partial<Pick<FeatureFlag, 'label' | 'description'>> = {};
+        try {
+          meta = JSON.parse(localStorage.getItem(`${featureFlagMetaLocalStoragePrefix}${flagName}`) || '{}') ?? {};
+        } catch {
+          meta = {};
+        }
+        flags[flagName] = {
+          enabled: localStorage.getItem(key) === 'true',
+          label: typeof meta.label === 'string' ? meta.label : '',
+          description: typeof meta.description === 'string' ? meta.description : '',
+          isSiteConfigured: false,
+        };
+      }
+    }
+  } catch {
+    // localStorage may not be available in all environments
   }
   return flags;
+}
+
+function extractSiteConfigFlags(config: ConfigObject | null): Record<string, boolean> {
+  const rawFlags = config?.featureFlags;
+  if (!rawFlags || typeof rawFlags !== 'object' || Array.isArray(rawFlags)) {
+    return {};
+  }
+
+  const extracted: Record<string, boolean> = {};
+  for (const [flagName, value] of Object.entries(rawFlags)) {
+    if (typeof value === 'boolean') {
+      extracted[flagName] = value;
+    }
+  }
+  return extracted;
+}
+
+function resolveFlagState(flagName: string, fallbackEnabled = false): { enabled: boolean; isSiteConfigured: boolean } {
+  if (Object.hasOwn(siteConfigFlags, flagName)) {
+    return {
+      enabled: siteConfigFlags[flagName],
+      isSiteConfigured: true,
+    };
+  }
+
+  const stored = readLocalStorageFlag(flagName);
+  if (stored !== undefined) {
+    return {
+      enabled: stored,
+      isSiteConfigured: false,
+    };
+  }
+
+  return {
+    enabled: fallbackEnabled,
+    isSiteConfigured: false,
+  };
+}
+
+function areFlagMapsEqual(a: FeatureFlagsStore['flags'], b: FeatureFlagsStore['flags']): boolean {
+  const aKeys = Object.keys(a);
+  const bKeys = Object.keys(b);
+  if (aKeys.length !== bKeys.length) {
+    return false;
+  }
+
+  for (const key of aKeys) {
+    if (!Object.hasOwn(b, key)) {
+      return false;
+    }
+    const flagA = a[key];
+    const flagB = b[key];
+    if (
+      flagA.enabled !== flagB.enabled ||
+      flagA.label !== flagB.label ||
+      flagA.description !== flagB.description ||
+      Boolean(flagA.isSiteConfigured) !== Boolean(flagB.isSiteConfigured)
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+function syncFlagsWithSiteConfig(config: ConfigObject | null) {
+  siteConfigFlags = extractSiteConfigFlags(config);
+  const localFlags = getFeatureFlagsFromLocalStorage();
+
+  featureFlagsStore.setState((state) => {
+    const nextFlags: FeatureFlagsStore['flags'] = {};
+    const allFlagNames = new Set<string>([...Object.keys(localFlags), ...Object.keys(siteConfigFlags)]);
+
+    for (const [flagName, flag] of Object.entries(state.flags)) {
+      if (registeredFlagNames.has(flagName) || !flag.isSiteConfigured) {
+        allFlagNames.add(flagName);
+      }
+    }
+
+    for (const flagName of allFlagNames) {
+      const previous = state.flags[flagName];
+      const local = localFlags[flagName];
+
+      const label = previous?.label || local?.label || '';
+      const description = previous?.description || local?.description || '';
+      const fallbackEnabled = previous && !previous.isSiteConfigured ? previous.enabled : false;
+      const { enabled, isSiteConfigured } = resolveFlagState(flagName, fallbackEnabled);
+
+      nextFlags[flagName] = {
+        enabled,
+        label,
+        description,
+        isSiteConfigured,
+      };
+    }
+
+    if (areFlagMapsEqual(state.flags, nextFlags)) {
+      return state;
+    }
+
+    return { flags: nextFlags };
+  });
+}
+
+function ensureConfigSubscription() {
+  if (isSubscribedToConfig) {
+    return;
+  }
+
+  isSubscribedToConfig = true;
+  const configStore = getConfigStore(featureFlagsModuleName);
+  configStore.subscribe(({ config }) => {
+    syncFlagsWithSiteConfig(config);
+  });
+}
+
+/**
+ * Registers the `@openmrs/esm-feature-flags` configuration schema and subscribes
+ * the feature flag store to configuration updates.
+ *
+ * @internal
+ */
+export function setupFeatureFlags() {
+  ensureConfigSubscription();
+  defineConfigSchema(featureFlagsModuleName, featureFlagsConfigSchema);
+  syncFlagsWithSiteConfig(getConfigStore(featureFlagsModuleName).getState().config);
 }
 
 /**
@@ -52,16 +244,24 @@ function getFeatureFlagsFromLocalStorage() {
  * @param description An explanation of what the flag does, which will be displayed in the Implementer Tools
  */
 export function registerFeatureFlag(flagName: string, label: string, description: string) {
-  featureFlagsStore.setState((state) => ({
-    flags: {
-      ...state.flags,
-      [flagName]: {
-        enabled: state.flags[flagName]?.enabled ?? false,
-        label,
-        description,
+  registeredFlagNames.add(flagName);
+  featureFlagsStore.setState((state) => {
+    const existing = state.flags[flagName];
+    const fallbackEnabled = existing && !existing.isSiteConfigured ? existing.enabled : false;
+    const { enabled, isSiteConfigured } = resolveFlagState(flagName, fallbackEnabled);
+
+    return {
+      flags: {
+        ...state.flags,
+        [flagName]: {
+          enabled,
+          label,
+          description,
+          isSiteConfigured,
+        },
       },
-    },
-  }));
+    };
+  });
 }
 
 /**
@@ -70,12 +270,12 @@ export function registerFeatureFlag(flagName: string, label: string, description
 export function cleanupObsoleteFeatureFlags() {
   const flags = featureFlagsStore.getState().flags;
   Object.keys(localStorage)
-    .filter((key) => key.startsWith('openmrs:feature-flag:'))
+    .filter((key) => key.startsWith(featureFlagLocalStoragePrefix))
     .forEach((key) => {
-      const flagName = key.replace('openmrs:feature-flag:', '');
+      const flagName = key.replace(featureFlagLocalStoragePrefix, '');
       if (!flags[flagName]) {
         localStorage.removeItem(key);
-        localStorage.removeItem(`openmrs:feature-flag-meta:${flagName}`);
+        localStorage.removeItem(`${featureFlagMetaLocalStoragePrefix}${flagName}`);
       }
     });
 }
@@ -89,7 +289,7 @@ export function cleanupObsoleteFeatureFlags() {
  * @returns `true` if the feature flag is enabled, `false` otherwise.
  */
 export function getFeatureFlag(flagName: string) {
-  return featureFlagsStore.getState().flags[flagName].enabled;
+  return featureFlagsStore.getState().flags[flagName]?.enabled ?? false;
 }
 
 /**
@@ -104,16 +304,31 @@ export function getFeatureFlag(flagName: string) {
  */
 export function subscribeToFeatureFlag(flagName: string, callback: (value: boolean) => void) {
   featureFlagsStore.subscribe((state) => {
-    callback(state.flags[flagName].enabled);
+    callback(state.flags[flagName]?.enabled ?? false);
   });
 }
 
 /** @internal for Implementer Tools */
 export function setFeatureFlag(flagName: string, value: boolean) {
-  featureFlagsStore.setState((state) => ({
-    flags: {
-      ...state.flags,
-      [flagName]: { ...state.flags[flagName], enabled: value },
-    },
-  }));
+  if (Object.hasOwn(siteConfigFlags, flagName)) {
+    console.warn(`Feature flag "${flagName}" is set by site configuration and cannot be modified locally.`);
+    return;
+  }
+
+  featureFlagsStore.setState((state) => {
+    const existing = state.flags[flagName];
+    return {
+      flags: {
+        ...state.flags,
+        [flagName]: {
+          label: existing?.label ?? '',
+          description: existing?.description ?? '',
+          enabled: value,
+          isSiteConfigured: false,
+        },
+      },
+    };
+  });
 }
+
+setupFeatureFlags();

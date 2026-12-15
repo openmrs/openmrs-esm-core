@@ -24,6 +24,7 @@ import {
   renderToasts,
   renderWorkspaceWindowsAndMenu,
   setupApiModule,
+  setupFeatureFlags,
   setupHistory,
   setupImportMapOverrides,
   setupModals,
@@ -335,6 +336,7 @@ export function run(configUrls: Array<string>) {
   subscribeToastShown(showToast);
   subscribeSnackbarShown(showSnackbar);
   setupApiModule();
+  setupFeatureFlags();
 
   let markBooted: () => void;
   showErrorPageOnSessionFailure(new Promise<void>((resolve) => (markBooted = resolve)));

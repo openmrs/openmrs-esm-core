@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import type { FeatureFlagsStore } from '@openmrs/esm-feature-flags';
 import type {} from '@openmrs/esm-globals';
+import { createGlobalStore } from '@openmrs/esm-state/mock';
 import * as utils from '@openmrs/esm-utils/mock';
 import dayjs from 'dayjs';
 
@@ -54,9 +56,14 @@ export const reportError = jest.fn().mockImplementation((error) => {
 });
 
 /* esm-feature-flags */
+export const featureFlagsStore = createGlobalStore<FeatureFlagsStore>('feature-flags', { flags: {} });
 export const registerFeatureFlags = jest.fn();
+export const registerFeatureFlag = jest.fn();
 export const getFeatureFlag = jest.fn().mockReturnValue(true);
 export const subscribeToFeatureFlag = jest.fn((name: string, callback) => callback(true));
+export const setFeatureFlag = jest.fn();
+export const cleanupObsoleteFeatureFlags = jest.fn();
+export const setupFeatureFlags = jest.fn();
 
 /* esm-navigation */
 export { interpolateUrl, interpolateString } from '@openmrs/esm-navigation';

@@ -3,6 +3,7 @@
   "version": "11.0.0",
   "license": "MPL-2.0",
   "description": "A feature flag system for the OpenMRS Single-Spa framework.",
+  "type": "module",
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
@@ -17,6 +18,9 @@
   },
   "source": true,
   "scripts": {
+    "test": "cross-env TZ=UTC vitest run --passWithNoTests",
+    "test:watch": "cross-env TZ=UTC vitest watch --passWithNoTests",
+    "coverage": "cross-env TZ=UTC vitest run --coverage --passWithNoTests",
     "build": "rimraf dist && concurrently \"swc --strip-leading-paths src -d dist\" \"tsc --project tsconfig.build.json\"",
     "clean": "git clean -fdX -- dist",
     "build:development": "rimraf dist && concurrently \"swc --strip-leading-paths src -d dist\" \"tsc --project tsconfig.build.json\"",
@@ -46,17 +50,23 @@
     "access": "public"
   },
   "peerDependencies": {
+    "@openmrs/esm-config": "workspace:^",
     "@openmrs/esm-globals": "workspace:^",
     "@openmrs/esm-state": "workspace:^",
     "single-spa": "6.x"
   },
   "devDependencies": {
+    "@openmrs/esm-config": "workspace:*",
     "@openmrs/esm-globals": "workspace:*",
     "@openmrs/esm-state": "workspace:*",
     "@swc/cli": "0.8.2",
     "@swc/core": "1.16.22",
+    "@vitest/coverage-v8": "^4.1.2",
     "concurrently": "^9.2.1",
+    "cross-env": "^10.1.0",
+    "happy-dom": "^20.6.0",
     "rimraf": "^6.1.4",
-    "single-spa": "^6.0.3"
+    "single-spa": "^6.0.3",
+    "vitest": "^4.1.2"
   }
 }
