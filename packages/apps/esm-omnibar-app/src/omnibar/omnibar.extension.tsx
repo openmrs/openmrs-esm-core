@@ -33,6 +33,7 @@ import {
 } from './omnibar.resource';
 import {
   commandIdOf,
+  disabledCommandIds,
   isHelpQuery,
   type OmnibarCommandEntry,
   omnibarProvidersSlot,
@@ -222,16 +223,20 @@ const Omnibar: React.FC = () => {
   );
 
   // Only providers that declare the current scope, on a contract this host speaks, are mounted at all.
-  // One that skips identifier queries isn't mounted for one, so it can't send it anywhere. Under a
-  // command, only the providers declaring it are, and none while the commands are listed.
+  // One that skips identifier queries isn't mounted for one, so it can't send it anywhere. Providers
+  // whose command is disabled in config (`enabled: false`) aren't mounted for slash commands or plain
+  // text. Under a command, only the providers declaring it are, and none while the commands are listed.
+  const disabledCommands = useMemo(() => disabledCommandIds(commandConfig), [commandConfig]);
   const providerInfo = useMemo<Record<string, ProviderInfo>>(() => {
     const info: Record<string, ProviderInfo> = {};
     for (const extension of assigned) {
       const meta = extension.meta as OmnibarProviderMeta | undefined;
+      const providerCommand = commandIdOf(meta?.command);
       if (
         meta?.lane &&
         !listing &&
-        (!activeCommandId || commandIdOf(meta.command) === activeCommandId) &&
+        (!providerCommand || !disabledCommands.has(providerCommand)) &&
+        (!activeCommandId || providerCommand === activeCommandId) &&
         meta.scopes?.includes(context.scope) &&
         !(meta.skipIdentifierQueries && hints.looksLikeIdentifier) &&
         speaksContractOf(extension.name, meta)
@@ -253,7 +258,7 @@ const Omnibar: React.FC = () => {
       }
     }
     return info;
-  }, [assigned, context.scope, hints, listing, activeCommandId]);
+  }, [assigned, disabledCommands, context.scope, hints, listing, activeCommandId]);
 
   // Reports from a mount that belongs to another chart or scope are dropped, so this is worked out
   // before the providers are given their `report`. The providers are unmounted while the bar is

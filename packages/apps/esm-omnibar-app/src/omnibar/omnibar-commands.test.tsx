@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -21,6 +21,7 @@ import routes from '../routes.json';
 import en from '../../translations/en.json';
 import { takeSubmission } from '../query-results/submission';
 import Omnibar from './omnibar.extension';
+import DestinationsProvider from '../providers/destinations.provider';
 import {
   OMNIBAR_QUERY_RESULTS_SLOT,
   type OmnibarProviderMeta,
@@ -814,6 +815,19 @@ describe('slash commands in the bar', () => {
       expect(screen.getByText(line('No command /ask'))).toBeInTheDocument();
       expect(screen.queryByText('Ask ChartSearch')).not.toBeInTheDocument();
     });
+
+    it('does not promise to ask the model on plain text when ask has enabled: false', async () => {
+      const user = userEvent.setup();
+      withConfig({ commands: [{ id: 'ask', enabled: false }] });
+      withChartSearch();
+      render(<Omnibar />);
+
+      await user.type(screen.getByRole('combobox'), 'when did he start ART?');
+      expect(
+        await screen.findByRole('button', { name: 'Enter to see all results for “when did he start ART?”' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /ask ChartSearch/i })).not.toBeInTheDocument();
+    });
   });
 
   describe('a command asks a model because its view says so, not because of its id', () => {
@@ -1057,7 +1071,137 @@ describe('slash commands in the bar', () => {
 
       await user.clear(field);
       await user.type(field, '/patient jane');
-      expect(patients.seen.at(-1)).toEqual({ query: '/patient jane', command: undefined });
+      expect(screen.getByText(line('No command /patient'))).toBeInTheDocument();
+      await waitFor(() => expect(labs.seen.at(-1)).toEqual({ query: '/patient jane', command: undefined }));
+      expect(patients.seen).toEqual([]);
+    });
+
+    describe('disabling a command with enabled: false', () => {
+      it('disables both slash commands (including aliases) and plain-text matching for DestinationsProvider (go)', async () => {
+        const user = userEvent.setup();
+        const patients = recording('Patients', (query) => (query ? [row(`patient-${query}`)] : []));
+        withConfig({ commands: [{ id: 'go', enabled: false }] });
+        mount([
+          {
+            name: 'omnibar-patient-search-provider',
+            meta: metaFor('omnibar-patient-search-provider'),
+            component: patients.component,
+          },
+          {
+            name: 'omnibar-destinations-provider',
+            meta: metaFor('omnibar-destinations-provider'),
+            component: DestinationsProvider,
+          },
+        ]);
+        render(<Omnibar />);
+        const field = screen.getByRole('combobox');
+
+        await user.type(field, '/');
+        expect(
+          within(screen.getByRole('listbox', { name: 'Commands' })).queryByRole('option', { name: /pages|go/i }),
+        ).not.toBeInTheDocument();
+
+        for (const slashQuery of ['/go ward', '/open ward', '/page appointments']) {
+          await user.clear(field);
+          await user.type(field, slashQuery);
+          const alias = slashQuery.split(' ')[0];
+          expect(screen.getByText(line(`No command ${alias}`))).toBeInTheDocument();
+          await waitFor(() => expect(patients.seen.at(-1)).toEqual({ query: slashQuery, command: undefined }));
+          expect(screen.queryByText('Go to')).not.toBeInTheDocument();
+          expect(screen.queryByRole('option', { name: /Ward|Appointments/ })).not.toBeInTheDocument();
+        }
+
+        await user.clear(field);
+        await user.type(field, 'ward');
+        await waitFor(() => expect(patients.seen.at(-1)).toEqual({ query: 'ward', command: undefined }));
+        expect(screen.queryByText('Go to')).not.toBeInTheDocument();
+        expect(screen.queryByRole('option', { name: /Ward/ })).not.toBeInTheDocument();
+        expect(await screen.findByRole('option', { name: 'patient-ward' })).toBeInTheDocument();
+      });
+
+      it.each([
+        ['omitted', []],
+        ['enabled: true', [{ id: 'go', enabled: true }]],
+      ])(
+        'allows both slash commands and plain-text matching for DestinationsProvider when enabled is %s',
+        async (_, commands) => {
+          const user = userEvent.setup();
+          withConfig({ commands });
+          mount([
+            {
+              name: 'omnibar-destinations-provider',
+              meta: metaFor('omnibar-destinations-provider'),
+              component: DestinationsProvider,
+            },
+          ]);
+          render(<Omnibar />);
+          const field = screen.getByRole('combobox');
+
+          await user.type(field, 'ward');
+          expect(await screen.findByRole('option', { name: 'Ward' })).toBeInTheDocument();
+
+          await user.clear(field);
+          await user.type(field, '/go ward');
+          expect(screen.getByText('Pages')).toBeInTheDocument();
+          expect(await screen.findByRole('option', { name: 'Ward' })).toBeInTheDocument();
+
+          await user.keyboard('{Escape}');
+          await user.clear(field);
+          await user.type(field, '/open appointments');
+          expect(screen.getByText('Pages')).toBeInTheDocument();
+          expect(await screen.findByRole('option', { name: 'Appointments' })).toBeInTheDocument();
+        },
+      );
+
+      it('disables plain-text matching as well as slash invocation for custom command providers', async () => {
+        const user = userEvent.setup();
+        const renew = recording('Renew orders', (query) =>
+          query.toLowerCase().includes('metformin') ? [row('renew-metformin')] : [],
+        );
+        const patients = recording('Patients');
+        const renewMeta: OmnibarProviderMeta = {
+          lane: 'record',
+          scopes: ['global', 'patient'],
+          command: { id: 'renew', aliases: ['renew'] },
+        };
+
+        withConfig();
+        mount([
+          {
+            name: 'omnibar-patient-search-provider',
+            meta: metaFor('omnibar-patient-search-provider'),
+            component: patients.component,
+          },
+          { name: 'renew-provider', moduleName: 'orders-app', meta: renewMeta, component: renew.component },
+        ]);
+        const { unmount } = render(<Omnibar />);
+        const enabledField = screen.getByRole('combobox');
+
+        await user.type(enabledField, 'renew metformin');
+        expect(await screen.findByRole('option', { name: 'renew-metformin' })).toBeInTheDocument();
+        await user.clear(enabledField);
+        await user.type(enabledField, '/renew metformin');
+        expect(await screen.findByRole('option', { name: 'renew-metformin' })).toBeInTheDocument();
+        unmount();
+
+        renew.seen.length = 0;
+        patients.seen.length = 0;
+        withConfig({ commands: [{ id: 'renew', enabled: false }] });
+        render(<Omnibar />);
+        const disabledField = screen.getByRole('combobox');
+
+        await user.type(disabledField, 'renew metformin');
+        await waitFor(() => expect(patients.seen.at(-1)).toEqual({ query: 'renew metformin', command: undefined }));
+        expect(renew.seen).toEqual([]);
+        expect(screen.queryByRole('option', { name: 'renew-metformin' })).not.toBeInTheDocument();
+
+        await user.clear(disabledField);
+        await user.type(disabledField, '/renew metformin');
+        expect(screen.getByText(line('No command /renew'))).toBeInTheDocument();
+        await waitFor(() => expect(patients.seen.at(-1)).toEqual({ query: '/renew metformin', command: undefined }));
+        expect(renew.seen).toEqual([]);
+        expect(screen.queryByRole('option', { name: 'renew-metformin' })).not.toBeInTheDocument();
+      });
     });
 
     it('asks for the provider and view modules’ translations when the list first shows, and uses them as they arrive', async () => {

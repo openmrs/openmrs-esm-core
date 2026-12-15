@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   buildCommandTable,
   type CommandTranslate,
+  disabledCommandIds,
   getOmnibarCommandConflicts,
   type OmnibarCommandEntry,
   orderForListing,
@@ -87,19 +88,49 @@ describe('the slash-command alias table', () => {
     expect(table.resolve('aller')).toBeUndefined();
   });
 
-  it('removes a command config disables, so its aliases name nothing', () => {
+  it('removes a command config disables, so its aliases name nothing and free contested aliases', () => {
     const table = buildCommandTable(
       [
-        provider('suggestion', { command: { id: 'ask', aliases: ['ask', 'question'] } }),
+        provider('pages', { command: { id: 'go', aliases: ['go', 'open', 'page'] } }),
+        provider('notes', { command: { id: 'notes', aliases: ['notes', 'open'] } }),
         provider('chart', { command: { id: 'lab', aliases: ['lab'] } }),
       ],
-      [{ id: 'ask', enabled: false }],
+      [{ id: 'go', enabled: false, aliases: ['nav'] }],
       'en',
       noTranslations,
     );
 
-    expect(table.commands.map((command) => command.id)).toEqual(['lab']);
-    expect(table.resolve('ask')).toBeUndefined();
+    expect(table.commands.map((command) => command.id)).toEqual(['notes', 'lab']);
+    expect(table.resolve('go')).toBeUndefined();
+    expect(table.resolve('page')).toBeUndefined();
+    expect(table.resolve('nav')).toBeUndefined();
+    expect(table.resolve('open')?.id).toBe('notes');
+    expect(getOmnibarCommandConflicts()).toEqual([]);
+  });
+
+  describe('disabledCommandIds', () => {
+    it('collects valid command ids with enabled: false and ignores enabled or invalid entries', () => {
+      expect(disabledCommandIds(undefined)).toEqual(new Set());
+      expect(disabledCommandIds([])).toEqual(new Set());
+      expect(
+        disabledCommandIds([
+          { id: 'go', enabled: false },
+          { id: 'lab', enabled: true },
+          { id: 'patient' },
+          { id: 'BadId', enabled: false },
+          { enabled: false },
+        ]),
+      ).toEqual(new Set(['go']));
+    });
+
+    it('keeps a command disabled if both enabled: false and enabled entries are present', () => {
+      expect(
+        disabledCommandIds([
+          { id: 'go', enabled: false },
+          { id: 'go', enabled: true },
+        ]),
+      ).toEqual(new Set(['go']));
+    });
   });
 
   it('ignores config for a command no provider declares', () => {

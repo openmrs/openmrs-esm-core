@@ -19,7 +19,13 @@ import {
 } from '../omnibar-contract';
 import { speaksContractOf } from '../omnibar/omnibar.resource';
 import { isCommandId } from '../omnibar/command-id';
-import { type CommandTable, commandIdOf, omnibarProvidersSlot, useCommandTable } from '../omnibar/commands';
+import {
+  type CommandTable,
+  commandIdOf,
+  disabledCommandIds,
+  omnibarProvidersSlot,
+  useCommandTable,
+} from '../omnibar/commands';
 import { type OmnibarConfig } from '../config-schema';
 import { useOpenedWorkspaceGroup } from '../omnibar/workspace-group';
 import { capQuery, queryResultsUrl } from './query-results-url';
@@ -116,12 +122,18 @@ const QueryResultsPage: React.FC<QueryResultsPageProps> = ({ patientUuid, patien
   // offers here (declared by a provider or view this user has, enabled, for a chart) and declared by a view
   // this user can see. Otherwise the page fails closed: it shows nothing but the query, a line saying
   // so, and a link to search the text plainly. It never runs another set of views instead.
+  const disabledCommands = useMemo(() => disabledCommandIds(commandConfig), [commandConfig]);
   const eligible = useMemo(
     () =>
       assigned
         .filter((extension) => {
           const meta = extension.meta as OmnibarViewMeta | undefined;
-          return meta?.scopes?.includes('patient') && speaksContractOf(extension.name, meta);
+          const viewCommand = commandIdOf(meta?.command);
+          return (
+            meta?.scopes?.includes('patient') &&
+            (!viewCommand || !disabledCommands.has(viewCommand)) &&
+            speaksContractOf(extension.name, meta)
+          );
         })
         .map((extension, index) => ({ extension, index }))
         .sort(
@@ -130,7 +142,7 @@ const QueryResultsPage: React.FC<QueryResultsPageProps> = ({ patientUuid, patien
               ((b.extension.meta as OmnibarViewMeta).order ?? defaultViewOrder) || a.index - b.index,
         )
         .map(({ extension }) => extension),
-    [assigned],
+    [assigned, disabledCommands],
   );
   const commandOffered = command !== null && isOffered(commandTable, command);
   const declaring = useMemo(

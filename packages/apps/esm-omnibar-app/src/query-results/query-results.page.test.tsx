@@ -671,4 +671,23 @@ describe('the Query results page under a slash command', () => {
       within(screen.getByRole('navigation', { name: 'Earlier this session' })).getByRole('button'),
     ).toHaveTextContent(/^cd4$/);
   });
+
+  it('excludes views whose command has enabled: false from plain-text queries too', () => {
+    withCommands([
+      { id: 'lab', enabled: false },
+      { id: 'ask', enabled: false },
+    ]);
+    rememberQuery(humprey, 'when did he start ART?');
+    goToRequest({ q: 'cd4' });
+    render(<QueryResultsPage patientUuid={humprey} patient={patient} />);
+
+    expect(screen.queryByText('Values: cd4')).not.toBeInTheDocument();
+    expect(screen.queryByText('Answer: cd4')).not.toBeInTheDocument();
+    expect(screen.getByText('Notes: cd4')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('navigation', { name: 'Earlier this session' })).getByRole('button', {
+        name: 'when did he start ART?',
+      }),
+    ).toHaveAttribute('title', 'Run again');
+  });
 });
