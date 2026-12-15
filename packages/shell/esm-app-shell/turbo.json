@@ -28,6 +28,9 @@
         "dependencies.json",
         "tools/**"
       ]
+    },
+    "build": {
+      "inputs": ["$TURBO_EXTENDS$", "tools/**"]
     }
   }
 }

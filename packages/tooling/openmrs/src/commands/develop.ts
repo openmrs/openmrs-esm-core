@@ -1,10 +1,16 @@
-import { createRequire } from 'node:module';
 import express from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import { basename, resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { type ImportmapDeclaration, type RoutesDeclaration, logInfo, logWarn, removeTrailingSlash } from '../utils';
+import {
+  type ImportmapDeclaration,
+  type RoutesDeclaration,
+  loadShell,
+  logInfo,
+  logWarn,
+  removeTrailingSlash,
+} from '../utils';
 
 export interface DevelopArgs {
   port: number;
@@ -30,25 +36,15 @@ export async function runDevelop(args: DevelopArgs, signal?: AbortSignal) {
   const localConfigUrlPrefix = '__local_config__';
   const localConfigUrls = configFiles.map((path) => `${spaPath}/${localConfigUrlPrefix}/${basename(path)}`);
 
-  const require = createRequire(import.meta.url);
-  const source = resolve(require.resolve('@openmrs/esm-app-shell/package.json'), '..', 'dist');
-  const index = resolve(source, 'index.html');
-  const indexContent = readFileSync(index, 'utf8')
-    .replace(
-      /<script>initializeSpa\([\s\S\n]*<\/script>/m,
-      `<script>
-      initializeSpa({
-        apiUrl: ${JSON.stringify(apiUrl)},
-        spaPath: ${JSON.stringify(spaPath)},
-        env: "development",
-        configUrls: ${JSON.stringify([...configUrls, ...localConfigUrls])},
-      });
-    </script>
-  `,
-    )
-    .replace(/href="\/openmrs\/spa/g, `href="${spaPath}`)
-    .replace(/src="\/openmrs\/spa/g, `src="${spaPath}`)
-    .replace(/https:\/\/dev3\.openmrs\.org\/openmrs\/spa\/importmap\.json/g, `${spaPath}/importmap.json`);
+  const shell = loadShell();
+  const source = shell.dist;
+  // `render()` treats empty paths as unset, so the root is passed as `/`.
+  const { indexHtml: indexContent, manifest } = shell.render({
+    apiUrl: apiUrl || '/',
+    spaPath: spaPath || '/',
+    env: 'development',
+    configUrls: [...configUrls, ...localConfigUrls],
+  });
 
   const pageUrl = `http://${host}:${port}${spaPath}`;
 
@@ -113,8 +109,9 @@ export async function runDevelop(args: DevelopArgs, signal?: AbortSignal) {
   // extension.
   const indexHtmlPathMatcher = new RegExp(String.raw`${escapedSpaPath}\/(?!.*\.(js|woff2?|json|.{2,3}$)).*$`);
 
-  // Route for custom `index.html` goes above static assets
+  // Routes for the rendered `index.html` and web app manifest go above static assets
   app.get(indexHtmlPathMatcher, (_, res) => res.contentType('text/html').send(indexContent));
+  app.get(`${spaPath}/${manifest.fileName}`, (_, res) => res.contentType('application/json').send(manifest.content));
 
   // Return static assets for any request for which we have one, except importmap.json and index.html
   app.use(spaPath, express.static(source, { index: false }));

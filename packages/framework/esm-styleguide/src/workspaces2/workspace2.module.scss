@@ -59,7 +59,6 @@ $extraWideWorkspaceWidth: 48.25rem;
     flex-direction: column;
     height: 100%;
     width: var(--workspaceWidth);
-    border-inline-start: 1px solid $text-03;
     background-color: #fff;
 
     &.maximized {
@@ -95,6 +94,10 @@ $extraWideWorkspaceWidth: 48.25rem;
 
 /* Desktop */
 :global(.omrs-breakpoint-gt-tablet) {
+  .workspaceInnerContainer {
+    border-inline-start: 1px solid $text-03;
+  }
+
   .header {
     position: relative;
     box-sizing: content-box;
@@ -113,6 +116,8 @@ $extraWideWorkspaceWidth: 48.25rem;
 
   .headerButtons {
     button {
+      // These are header actions, which get a white focus ring for the dark navbar. They're white here, so use the brand colour.
+      --cds-focus: var(--brand-03);
       background-color: $ui-02;
       border-right: 1px solid colors.$gray-20;
 

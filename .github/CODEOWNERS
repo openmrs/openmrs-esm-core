@@ -2,6 +2,7 @@
 # workflows trust at runtime. Changes here materially affect repo security.
 
 /.github/workflows/docs-*.yml                                   @openmrs/dev-5
+/.github/workflows/deploy-pages.yml                             @openmrs/dev-5
 /tools/document.sh                                              @openmrs/dev-5
 /packages/framework/esm-framework/typedoc.json                  @openmrs/dev-5
 /packages/framework/esm-framework/tsconfig.typedoc.json         @openmrs/dev-5
