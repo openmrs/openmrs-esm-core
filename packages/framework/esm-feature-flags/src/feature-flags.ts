@@ -1,4 +1,5 @@
 /** @module @category Feature Flags */
+import { triggerAppChange } from 'single-spa';
 import { type ConfigObject, defineConfigSchema, getConfigStore } from '@openmrs/esm-config';
 import { getGlobalStore } from '@openmrs/esm-state';
 import { featureFlagsConfigSchema } from './config-schema';
@@ -32,7 +33,33 @@ const registeredFlagNames = new Set<string>();
 let siteConfigFlags: Record<string, boolean> = {};
 let isSubscribedToConfig = false;
 
-featureFlagsStore.subscribe((state) => {
+function hasEnabledFlagsChanged(prevFlags: FeatureFlagsStore['flags'], nextFlags: FeatureFlagsStore['flags']): boolean {
+  const flagNames = new Set([...Object.keys(prevFlags), ...Object.keys(nextFlags)]);
+
+  for (const flagName of flagNames) {
+    if (Boolean(prevFlags[flagName]?.enabled) !== Boolean(nextFlags[flagName]?.enabled)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function triggerRoutingRecheck() {
+  if (typeof triggerAppChange !== 'function') {
+    return;
+  }
+
+  try {
+    void Promise.resolve(triggerAppChange()).catch((err) => {
+      console.error('Failed to trigger single-spa routing check after feature flag change.', err);
+    });
+  } catch (err) {
+    console.error('Failed to trigger single-spa routing check after feature flag change.', err);
+  }
+}
+
+featureFlagsStore.subscribe((state, prevState) => {
   for (const [flagName, flag] of Object.entries(state.flags)) {
     // Never overwrite the user's browser preference while a site config override is active,
     // so removing a temporary or site override can fall back to the prior localStorage state.
@@ -41,6 +68,10 @@ featureFlagsStore.subscribe((state) => {
     } else if (hasLocalStorageFlag(flagName) && (flag.label || flag.description)) {
       writeLocalStorageFlagMeta(flagName, flag.label, flag.description);
     }
+  }
+
+  if (hasEnabledFlagsChanged(prevState.flags, state.flags)) {
+    triggerRoutingRecheck();
   }
 });
 

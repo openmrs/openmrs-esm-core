@@ -11,13 +11,27 @@ import {
   subscribeToFeatureFlag,
 } from './feature-flags';
 
+const { triggerAppChangeMock } = vi.hoisted(() => ({
+  triggerAppChangeMock: vi.fn(() => Promise.resolve()),
+}));
+
+vi.mock('single-spa', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('single-spa')>();
+  return {
+    ...actual,
+    triggerAppChange: triggerAppChangeMock,
+  };
+});
+
 function resetAll() {
+  triggerAppChangeMock.mockResolvedValue(undefined);
   localStorage.clear();
   featureFlagsStore.setState({ flags: {} });
   temporaryConfigStore.setState({ config: {} });
   configInternalStore.setState({ providedConfigs: [], schemas: {}, moduleLoaded: {}, moduleStarted: {} });
   resetConfigSystem();
   setupFeatureFlags();
+  triggerAppChangeMock.mockClear();
 }
 
 describe('esm-feature-flags', () => {
@@ -215,6 +229,68 @@ describe('esm-feature-flags', () => {
     expect(getFeatureFlag('validated-flag')).toBe(false);
     expect(featureFlagsStore.getState().flags['validated-flag'].isSiteConfigured).toBe(false);
     expect(errorSpy).toHaveBeenCalledWith(expect.stringMatching(/validated-flag.*must be a boolean/i));
+  });
+
+  it('triggers a single-spa routing check when effective feature flag states change', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    registerFeatureFlag('route-flag', 'Route Flag', 'Controls a routed page');
+    expect(triggerAppChangeMock).not.toHaveBeenCalled();
+
+    setFeatureFlag('route-flag', true);
+    expect(triggerAppChangeMock).toHaveBeenCalledTimes(1);
+
+    triggerAppChangeMock.mockClear();
+    provide({
+      [featureFlagsModuleName]: {
+        featureFlags: {
+          'route-flag': false,
+        },
+      },
+    });
+    expect(triggerAppChangeMock).toHaveBeenCalledTimes(1);
+
+    triggerAppChangeMock.mockClear();
+    setFeatureFlag('route-flag', true);
+    expect(triggerAppChangeMock).not.toHaveBeenCalled();
+
+    temporaryConfigStore.setState({
+      config: {
+        [featureFlagsModuleName]: {
+          featureFlags: {
+            'route-flag': true,
+          },
+        },
+      },
+    });
+    expect(triggerAppChangeMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not trigger a single-spa routing check for no-op or metadata-only updates', () => {
+    registerFeatureFlag('stable-off', 'Stable Off', 'Starts disabled');
+    expect(triggerAppChangeMock).not.toHaveBeenCalled();
+
+    provide({
+      [featureFlagsModuleName]: {
+        featureFlags: {
+          'stable-off': false,
+        },
+      },
+    });
+    expect(triggerAppChangeMock).not.toHaveBeenCalled();
+
+    provide({
+      [featureFlagsModuleName]: {
+        featureFlags: {
+          'early-on': true,
+        },
+      },
+    });
+    expect(triggerAppChangeMock).toHaveBeenCalledTimes(1);
+
+    triggerAppChangeMock.mockClear();
+    registerFeatureFlag('early-on', 'Early On', 'Metadata added after rollout');
+    expect(triggerAppChangeMock).not.toHaveBeenCalled();
   });
 
   it('cleans up obsolete feature flags from localStorage', () => {
