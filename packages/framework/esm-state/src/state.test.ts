@@ -578,4 +578,23 @@ describe('storage types', () => {
     expect(JSON.parse(sessionStorageMock.getItem(storeName) ?? '{}').state).toEqual({ count: 2 });
     expect(localStorageMock.getItem(storeName)).toBeNull();
   });
+
+  it('should persist state to localStorage when the storage type is localStorage', () => {
+    const storeName = getUniqueStoreName('local-store');
+
+    const store = createGlobalStore(storeName, { count: 0 }, 'localStorage');
+    store.setState({ count: 3 });
+
+    expect(JSON.parse(localStorageMock.getItem(storeName) ?? '{}').state).toEqual({ count: 3 });
+    expect(sessionStorageMock.getItem(storeName)).toBeNull();
+  });
+
+  it('should restore previously persisted state from localStorage', () => {
+    const storeName = getUniqueStoreName('local-store');
+    localStorageMock.setItem(storeName, JSON.stringify({ state: { count: 7 }, version: 0 }));
+
+    const store = createGlobalStore(storeName, { count: 0 }, 'localStorage');
+
+    expect(store.getState().count).toBe(7);
+  });
 });
