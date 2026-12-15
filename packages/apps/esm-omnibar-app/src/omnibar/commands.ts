@@ -46,6 +46,20 @@ export function commandIdOf(command: unknown): string | undefined {
   return isCommandId(id) ? id : undefined;
 }
 
+/**
+ * Command ids turned off in `commands` config (`enabled: false`), removing both the slash command
+ * and plain-text matching for providers and views declaring them.
+ */
+export function disabledCommandIds(config: Array<Partial<CommandConfig>> | undefined): Set<string> {
+  const disabled = new Set<string>();
+  for (const entry of Array.isArray(config) ? config : []) {
+    if (isCommandId(entry?.id) && entry.enabled === false) {
+      disabled.add(entry.id);
+    }
+  }
+  return disabled;
+}
+
 /** Lower case for the user's language, so a Turkish İ matches i. An unknown locale falls back. */
 export function normalizeAlias(alias: string, locale: string): string {
   const text = alias.trim();
@@ -278,12 +292,13 @@ export function buildCommandTable(
     }
   }
 
+  const disabled = disabledCommandIds(config);
   for (const entry of Array.isArray(config) ? config : []) {
     const draft = isCommandId(entry?.id) ? drafts.get(entry.id) : undefined;
     if (!draft) {
       continue;
     }
-    if (entry.enabled === false) {
+    if (disabled.has(draft.id)) {
       draft.enabled = false;
     }
     if (entry.replaceAliases === true) {
@@ -450,16 +465,20 @@ export function useCommandTable(
     };
   }, []);
 
+  const disabled = useMemo(() => disabledCommandIds(config), [config]);
   const modules = useMemo(
     () => [
       ...new Set(
         [...extensions, ...views]
-          .filter((extension) => commandIdOf((extension.meta as OmnibarProviderMeta | undefined)?.command))
+          .filter((extension) => {
+            const id = commandIdOf((extension.meta as OmnibarProviderMeta | undefined)?.command);
+            return Boolean(id && !disabled.has(id));
+          })
           .map((extension) => extension.moduleName)
           .filter((moduleName): moduleName is string => typeof moduleName === 'string'),
       ),
     ],
-    [extensions, views],
+    [extensions, views, disabled],
   );
 
   const asked = useRef(new Set<string>());

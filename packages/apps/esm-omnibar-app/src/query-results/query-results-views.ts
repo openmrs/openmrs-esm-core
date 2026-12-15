@@ -9,7 +9,7 @@ import {
   type OmnibarViewMeta,
 } from '../omnibar-contract';
 import { type OmnibarConfig } from '../config-schema';
-import { cleanText, commandIdOf, omnibarProvidersSlot } from '../omnibar/commands';
+import { cleanText, commandIdOf, disabledCommandIds, omnibarProvidersSlot } from '../omnibar/commands';
 import { speaksContractOf } from '../omnibar/omnibar.resource';
 
 const defaultViewOrder = 100;
@@ -69,10 +69,11 @@ export function modelCommandIds(
  * is the caller's to check.
  */
 export function useAsksModel(query: string, command?: string | null): string | null {
-  const { queryResults } = useConfig<OmnibarConfig>();
+  const { queryResults, commands: commandConfig } = useConfig<OmnibarConfig>();
   const questionMinWords = queryResults?.questionMinWords;
   const assigned = useAssignedExtensions(OMNIBAR_QUERY_RESULTS_SLOT);
   const providers = useAssignedExtensions(omnibarProvidersSlot);
+  const disabledCommands = useMemo(() => disabledCommandIds(commandConfig), [commandConfig]);
   return useMemo(() => {
     const hints = queryHints(query, questionMinWords);
     const question =
@@ -84,15 +85,18 @@ export function useAsksModel(query: string, command?: string | null): string | n
     }
     const asking = assigned
       .map((extension, index) => ({ meta: extension.meta as OmnibarViewMeta | undefined, extension, index }))
-      .filter(
-        ({ meta, extension }) =>
+      .filter(({ meta, extension }) => {
+        const viewCommand = commandIdOf(meta?.command);
+        return (
           modelNameOf(meta) &&
           meta.scopes?.includes('patient') &&
-          (!command || commandIdOf(meta.command) === command) &&
+          (!viewCommand || !disabledCommands.has(viewCommand)) &&
+          (!command || viewCommand === command) &&
           !(meta.skipIdentifierQueries && hints.looksLikeIdentifier) &&
-          speaksContractOf(extension.name, meta),
-      )
+          speaksContractOf(extension.name, meta)
+        );
+      })
       .sort((a, b) => (a.meta.order ?? defaultViewOrder) - (b.meta.order ?? defaultViewOrder) || a.index - b.index);
     return asking[0] ? modelNameOf(asking[0].meta) : null;
-  }, [assigned, providers, query, command, questionMinWords]);
+  }, [assigned, providers, query, command, questionMinWords, disabledCommands]);
 }

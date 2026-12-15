@@ -86,7 +86,7 @@ export const configSchema = {
   commands: {
     _type: Type.Array,
     _description:
-      'Changes to the slash commands the providers declare, by command id. "aliases" adds names people can type after the slash; "replaceAliases" drops the names from the providers and their translations first; "enabled": false removes the command, so its providers run for plain text only. An alias set here wins over the same alias declared for another command. Labels are translated with translation overrides for the provider\'s module, not here.',
+      'Changes to the slash commands the providers and views declare, by command id. "aliases" adds names people can type after the slash; "replaceAliases" drops the names from the providers and their translations first; "enabled": false turns off both the slash command and plain-text matching for providers and views that declare it. An alias set here wins over the same alias declared for another command. Labels are translated with translation overrides for the provider\'s module, not here.',
     _elements: {
       _type: Type.Object,
       id: { _type: Type.String, _description: 'The command id, such as "lab". Never shown.' },
@@ -104,7 +104,8 @@ export const configSchema = {
       enabled: {
         _type: Type.Boolean,
         _default: true,
-        _description: 'False removes the command from the bar.',
+        _description:
+          'False turns off both the slash command and plain-text matching for providers and views declaring this command.',
       },
     },
     _default: [],
