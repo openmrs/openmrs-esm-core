@@ -47,7 +47,7 @@ globalThis.setTimeout?.(() => {
   }
 }, 1000);
 
-type StorageType = 'none' | 'sessionStorage';
+type StorageType = 'none' | 'sessionStorage' | 'localStorage';
 
 /**
  * Creates a Zustand store.
@@ -204,8 +204,9 @@ export function subscribeTo<T, U>(...args: SubscribeToArgs<T, U>): () => void {
  */
 function createStoreHelper<T>(name: string, initialState: T, storageType: StorageType) {
   let store: StoreApi<T>;
-  if (storageType === 'sessionStorage') {
-    store = createStore<T>()(persist(() => initialState, { name, storage: createJSONStorage(() => sessionStorage) }));
+  if (storageType === 'sessionStorage' || storageType === 'localStorage') {
+    const storage = storageType === 'sessionStorage' ? sessionStorage : localStorage;
+    store = createStore<T>()(persist(() => initialState, { name, storage: createJSONStorage(() => storage) }));
   } else {
     store = createStore<T>()(() => initialState);
   }
