@@ -3,9 +3,11 @@ const identifierCharacters = /^[\p{L}\p{N}._/-]+$/u;
 const prefixedIdentifier = /^(?:mrn|patient|id)[._:/-]?\d/i;
 const codedIdentifier = /^(?:[\p{L}]{1,3}\d{3,}|[\p{L}]{1,5}[._:/-]\d{3,})$/iu;
 // Digits in hyphen-joined groups, such as 12345-6 from OpenMRS's Luhn check-digit validator. Dates
-// written the same way are left out.
+// and year-months (2024-05, 05-2024) written the same way are left out. A year-month needs a
+// two-digit month, so a Luhn ID's single check digit never reads as one.
 const hyphenatedDigits = /^\p{N}+(?:-\p{N}+)+$/u;
-const hyphenatedDate = /^(?:\p{N}{4}-\p{N}{1,2}-\p{N}{1,2}|\p{N}{1,2}-\p{N}{1,2}-\p{N}{2,4})$/u;
+const hyphenatedDate =
+  /^(?:\p{N}{4}-\p{N}{1,2}-\p{N}{1,2}|\p{N}{1,2}-\p{N}{1,2}-\p{N}{2,4}|\p{N}{4}-\p{N}{2}|\p{N}{2}-\p{N}{4})$/u;
 const isHyphenatedNumber = (text: string) => hyphenatedDigits.test(text) && !hyphenatedDate.test(text);
 const digitCount = (text: string) => text.match(/\p{N}/gu)?.length ?? 0;
 
