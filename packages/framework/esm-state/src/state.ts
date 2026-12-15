@@ -54,7 +54,8 @@ type StorageType = 'none' | 'sessionStorage' | 'localStorage';
  *
  * @param name A name by which the store can be looked up later.
  *    Must be unique across the entire application.
- * @param storageType The type of storage to use for persisting the store's state. Defaults to 'none'.
+ * @param storageType The type of storage to use for persisting the store's state: 'none', 'sessionStorage' or
+ *    'localStorage'. Defaults to 'none'.
  * @param initialState An object which will be the initial state of the store.
  * @returns The newly created store.
  */
@@ -138,7 +139,8 @@ export function registerGlobalStore<T>(name: string, store: StoreApi<T>): StoreA
  *
  * @param name The name of the store to look up.
  * @param fallbackState The initial value of the new store if no store named `name` exists.
- * @param fallbackStorageType The type of storage to use for the new store if no store named `name` exists. Defaults to 'none'.
+ * @param fallbackStorageType The type of storage to use for the new store if no store named `name` exists:
+ *    'none', 'sessionStorage' or 'localStorage'. Defaults to 'none'.
  * @returns The found or newly created store.
  */
 export function getGlobalStore<T>(
