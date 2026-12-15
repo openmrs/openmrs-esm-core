@@ -185,7 +185,10 @@ describe('PatientPhoto', () => {
     window.Image = originalImage;
   });
 
-  it('normalizes same-origin absolute photo URLs to relative path with query string', async () => {
+  it.each([
+    ['same-origin absolute URL', () => `${window.location.origin}/openmrs/ws/rest/v1/obs/123/value?v=default`],
+    ['OpenMRS internal proxy host URL', () => 'http://backend:8080/openmrs/ws/rest/v1/obs/123/value?v=default'],
+  ])('normalizes %s to a local relative path with query string', async (_label, getSrc) => {
     const originalImage = window.Image;
     try {
       let requestedSrc: string | null = null;
@@ -212,7 +215,7 @@ describe('PatientPhoto', () => {
       mockUsePatientPhoto.mockReturnValue({
         isLoading: false,
         data: {
-          imageSrc: `${window.location.origin}/openmrs/ws/rest/v1/obs/123/value?v=default`,
+          imageSrc: getSrc(),
           dateTime: '2024-01-01',
         },
         error: undefined,
@@ -230,9 +233,11 @@ describe('PatientPhoto', () => {
 
   it.each([
     ['protocol-relative URL', '//evil.example/pixel.png'],
+    ['protocol-relative OpenMRS link', '//evil.example/openmrs/ws/rest/v1/obs/123/value'],
     ['same-origin URL with protocol-relative pathname', `${window.location.origin}//evil.example/pixel.png`],
     ['same-origin URL with backslash-prefixed pathname', `${window.location.origin}/\\evil.example/pixel.png`],
     ['cross-origin absolute URL', 'https://evil.example/pixel.png'],
+    ['non-OpenMRS internal host URL', 'http://backend:8080/pixel.png'],
     ['non-http(s) data URL', 'data:image/png;base64,iVBORw0KGgo='],
     ['non-http(s) javascript URL', 'javascript:alert(1)'],
     ['malformed URL', 'http://['],

@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import GeoPattern from 'geopattern';
 import { SkeletonIcon } from '@carbon/react';
+import { toApiOrigin } from '@openmrs/esm-api';
 import { getCoreTranslation } from '@openmrs/esm-translations';
 import { usePatientPhoto } from './usePatientPhoto';
 import PlaceholderIcon from './placeholder-icon.component';
@@ -24,8 +25,9 @@ function getInitials(name: string, maxInitials = 3): string {
 
 /**
  * Resolves a stored patient photo link to a normalized same-origin path (preserving query params).
- * Rejects protocol-relative (`//`), cross-origin, non-http(s), and malformed URLs so crafted
- * attachments cannot trigger off-origin requests through `img.src`.
+ * Rewrites OpenMRS backend links (such as internal hosts behind a reverse proxy) onto the local origin
+ * via `toApiOrigin`, while rejecting protocol-relative (`//`), backslash-prefixed, unrelated cross-origin,
+ * non-http(s), and malformed URLs so crafted attachments cannot trigger off-origin requests through `img.src`.
  */
 function resolveSameOriginImageSrc(rawSrc: string): string | null {
   const trimmed = rawSrc.trim();
@@ -53,6 +55,14 @@ function resolveSameOriginImageSrc(rawSrc: string): string | null {
 
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     return null;
+  }
+
+  if (parsed.origin !== base.origin) {
+    try {
+      parsed = new URL(toApiOrigin(parsed.href, base.origin), base);
+    } catch {
+      return null;
+    }
   }
 
   if (parsed.origin !== base.origin) {
