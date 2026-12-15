@@ -15,8 +15,6 @@
   "Clinic": "Clinica",
   "close": "Chiudi",
   "closeAllOpenedWorkspaces": "Elimina le modifiche in {{count}} aree di lavoro",
-  "closeWorkspaces2PromptBody": "Stai per chiudere le seguenti aree di lavoro, potrebbero avere cambiamenti non salvati:",
-  "closeWorkspaces2PromptTitle": "Chiudi aree di lavoro",
   "closingAllWorkspacesPromptBody": "Potrebbero esserci modifiche non salvate nelle seguenti aree di lavoro. Vuoi eliminarle? {{workspaceNames}}",
   "closingAllWorkspacesPromptTitle": "Hai modifiche non salvate",
   "confirm": "Conferma",
