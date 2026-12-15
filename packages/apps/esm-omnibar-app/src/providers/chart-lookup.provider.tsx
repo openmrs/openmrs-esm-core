@@ -6,7 +6,14 @@ import { type OmnibarConfig } from '../config-schema';
 import { type OmnibarProviderProps, type OmnibarResult } from '../omnibar/types';
 import { isServerUnreachable } from '../omnibar-contract';
 import { pickValueConcepts, toConceptSearch } from './chart-lookup-search';
-import { type ConceptResults, conceptUrl, type FhirObservation, fetcher, formatValue } from './chart-values';
+import {
+  type ConceptResults,
+  conceptUrl,
+  type FhirObservation,
+  fetcher,
+  formatValue,
+  useAllObservations,
+} from './chart-values';
 
 /**
  * Inside a chart, matches the query against the concept dictionary (names and synonyms, in the
@@ -49,9 +56,11 @@ const ChartLookupProvider: React.FC<OmnibarProviderProps> = ({ query, context, r
           max: '1',
           subject: `Patient/${patientUuid}`,
           code: candidates.map((c) => c.uuid).join(','),
+          // Pages of 100, fhir2's default maximum, so most charts need a single request.
+          _count: '100',
         })}`
       : null;
-  const observations = useSWR<{ entry?: Array<{ resource: FhirObservation }> }>(obsUrl, fetcher);
+  const observations = useAllObservations(obsUrl);
 
   useEffect(() => {
     const title = t('inThisChart', 'In this chart');
@@ -73,7 +82,7 @@ const ChartLookupProvider: React.FC<OmnibarProviderProps> = ({ query, context, r
 
     // $lastn returns every observation at a concept's latest time, so there can be more than one.
     const latest = new Map<string, FhirObservation>();
-    for (const { resource } of observations.data?.entry ?? []) {
+    for (const resource of observations.data ?? []) {
       for (const coding of resource.code?.coding ?? []) {
         if (coding.code && !coding.system && !latest.has(coding.code)) {
           latest.set(coding.code, resource);

@@ -13,6 +13,7 @@ import {
   type FhirObservation,
   fetcher,
   formatValue,
+  useAllObservations,
 } from '../providers/chart-values';
 import { Trend } from './trend';
 import styles from './views.scss';
@@ -31,6 +32,8 @@ const lastnUrl = (patientUuid: string, concepts: Array<{ uuid: string }>) =>
     max: '1',
     subject: `Patient/${patientUuid}`,
     code: concepts.map((concept) => concept.uuid).join(','),
+    // Pages of 100, fhir2's default maximum, so most charts need a single request.
+    _count: '100',
   })}`;
 
 const valuesUrl = (patientUuid: string, conceptUuid: string, count: number) =>
@@ -41,6 +44,13 @@ const valuesUrl = (patientUuid: string, conceptUuid: string, count: number) =>
     _count: String(count),
   })}`;
 
+// The flag labels below are translated by key, which the extractor can't read, so it reads these instead:
+// t('flagHigh', 'High')
+// t('flagCriticallyHigh', 'Critically high')
+// t('flagLow', 'Low')
+// t('flagCriticallyLow', 'Critically low')
+// t('flagAbnormal', 'Abnormal')
+// t('flagCriticallyAbnormal', 'Critically abnormal')
 /** Interpretation codes from the FHIR v3 ObservationInterpretation system that O3 writes. */
 const flagKeys: Record<string, [string, string]> = {
   H: ['flagHigh', 'High'],
@@ -94,14 +104,12 @@ const ChartValuesView: React.FC<OmnibarViewProps> = ({ query, context, reportSta
   );
 
   // Which candidates have any value for this patient: one request, as chart lookup makes it.
-  const latest = useSWR<Bundle>(patientUuid && candidates.length ? lastnUrl(patientUuid, candidates) : null, fetcher);
+  const latest = useAllObservations(patientUuid && candidates.length ? lastnUrl(patientUuid, candidates) : null);
   const concepts = useMemo(() => {
     if (!latest.data) {
       return [];
     }
-    const withValues = new Set(
-      (latest.data.entry ?? []).map(({ resource }) => conceptUuidOf(resource)).filter(Boolean),
-    );
+    const withValues = new Set(latest.data.map((resource) => conceptUuidOf(resource)).filter(Boolean));
     return pickQueryConcepts(searches, withValues, chartLookup.maxConcepts);
   }, [latest.data, searches, chartLookup.maxConcepts]);
 
