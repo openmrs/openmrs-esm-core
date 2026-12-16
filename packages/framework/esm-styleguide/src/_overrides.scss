@@ -70,12 +70,6 @@ a.cds--side-nav__link--current::before,
   background-color: var(--brand-01);
 }
 
-/* Tooltip */
-/* Tooltips presently have a higher stacking context than modals, which leads to tooltip buttons rendering above modal content */
-.cds--body--with-modal-open .cds--tooltip {
-  z-index: 0;
-}
-
 /* Modals */
 .cds--modal-close {
   background-color: rgba(0, 0, 0, 0) !important;
@@ -243,7 +237,7 @@ a.cds--side-nav__link--current::before,
 
 .cds--data-table-container {
   background: $ui-02;
-  position: relative;
+  padding-top: 0;
 }
 
 .cds--data-table-header {
@@ -332,7 +326,6 @@ a.cds--side-nav__link--current::before,
 /* Overflow menu */
 .cds--overflow-menu--flip {
   &.cds--overflow-menu-options {
-    background-color: $openmrs-background-grey;
     min-width: 12.5rem;
   }
 }
@@ -368,6 +361,7 @@ a.cds--side-nav__link--current::before,
 /* Data table overflow menu */
 .cds--data-table--xs .cds--overflow-menu {
   height: layout.$spacing-07;
+  max-height: layout.$spacing-07;
 }
 
 .cds--data-table--sm .cds--overflow-menu {
@@ -376,14 +370,6 @@ a.cds--side-nav__link--current::before,
 
 .cds--data-table--sm .cds--overflow-menu--sm {
   height: layout.$spacing-07;
-}
-
-.cds--data-table--xs .cds--overflow-menu {
-  max-height: layout.$spacing-07;
-}
-
-.cds--data-table-container {
-  padding-top: 0;
 }
 
 .cds--data-table td.cds--table-column-menu {
