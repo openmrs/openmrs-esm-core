@@ -1,0 +1,22 @@
+{
+  "omnibarCommand": {
+    "go": {
+      "aliases": "",
+      "description": "",
+      "examples": "",
+      "label": ""
+    },
+    "lab": {
+      "aliases": "",
+      "description": "",
+      "examples": "",
+      "label": ""
+    },
+    "patient": {
+      "aliases": "",
+      "description": "",
+      "examples": "",
+      "label": ""
+    }
+  }
+}
