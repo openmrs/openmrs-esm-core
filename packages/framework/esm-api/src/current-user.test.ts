@@ -17,7 +17,7 @@ import {
 import type * as openmrsFetchExport from './openmrs-fetch';
 import { OpenmrsFetchError, openmrsFetch } from './openmrs-fetch';
 import { reportError } from '@openmrs/esm-error-handling';
-import { setLocalStorageScope } from '@openmrs/esm-state';
+import { setLocalStorageScope } from '@openmrs/esm-state/src/internal';
 import type { LoggedInUser, Privilege, Role, Session } from './types';
 
 // Mock only the function calls, not constants
@@ -33,13 +33,9 @@ vi.mock('@openmrs/esm-error-handling', () => ({
   reportError: vi.fn(),
 }));
 
-vi.mock('@openmrs/esm-state', async () => {
-  const actual = await vi.importActual<typeof import('@openmrs/esm-state')>('@openmrs/esm-state');
-  return {
-    ...actual,
-    setLocalStorageScope: vi.fn(),
-  };
-});
+vi.mock('@openmrs/esm-state/src/internal', () => ({
+  setLocalStorageScope: vi.fn(),
+}));
 
 const mockOpenmrsFetch = vi.mocked(openmrsFetch);
 const mockReportError = vi.mocked(reportError);

@@ -1,6 +1,7 @@
 /** @module @category API */
 import { reportError } from '@openmrs/esm-error-handling';
-import { createGlobalStore, setLocalStorageScope } from '@openmrs/esm-state';
+import { createGlobalStore } from '@openmrs/esm-state';
+import { setLocalStorageScope } from '@openmrs/esm-state/src/internal';
 import { isUndefined } from 'lodash-es';
 import { OpenmrsFetchError, openmrsFetch, restBaseUrl, sessionEndpoint } from './openmrs-fetch';
 import type { LoggedInUser, SessionLocation, Privilege, Role, Session, FetchResponse } from './types';
