@@ -980,7 +980,6 @@ function isValidVariableType(val: unknown): val is VariablesMap['a'] {
     typeof val === 'boolean' ||
     typeof val === 'function' ||
     val === null ||
-    typeof val === 'undefined' ||
     val instanceof RegExp
   ) {
     return true;
