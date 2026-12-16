@@ -422,11 +422,6 @@ a.cds--side-nav__link--current::before,
   --cds-layout-size-height: var(--cds-layout-size-height-lg);
 }
 
-/* Radio buttons */
-.cds--radio-button-group--vertical .cds--radio-button-wrapper:not(:last-of-type) {
-  margin-bottom: 0;
-}
-
 /* Breadcrumbs */
 .cds--breadcrumb-item {
   &,
