@@ -329,11 +329,6 @@ a.cds--side-nav__link--current::before,
   color: $ui-02;
 }
 
-// Override right padding applied to icon-only ghost buttons
-.cds--btn--ghost.cds--btn--icon-only {
-  padding-right: 0 !important;
-}
-
 /* Overflow menu */
 .cds--overflow-menu--flip {
   &.cds--overflow-menu-options {
@@ -437,11 +432,6 @@ a.cds--side-nav__link--current::before,
   }
 }
 
-/* Preloader */
-.cds--inline-loading__animation {
-  margin-inline: layout.$spacing-03;
-}
-
 /* RTL overrides */
 html[dir='rtl'] {
   .cds--header__name {
@@ -478,9 +468,6 @@ html[dir='rtl'] {
   }
 
   .cds--btn--ghost.cds--btn--icon-only {
-    // Override left padding applied to icon-only ghost buttons
-    padding-left: 0 !important;
-
     svg {
       margin: unset;
     }
