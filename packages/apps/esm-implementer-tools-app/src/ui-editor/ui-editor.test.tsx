@@ -109,9 +109,9 @@ function VisitList({ rows = [0, 1] }: { rows?: Array<number> }) {
  * there for later lookups, so a test that clicks in an unpinned card first moves the pointer onto
  * it with `hover(getCard)`; passing the function finds the card as it is when the lookup happens.
  */
-async function hover(element: Element | (() => Element)) {
+async function hover(element: Element | (() => Element), { clientX = 1, clientY = 1 } = {}) {
   document.elementFromPoint = vi.fn(typeof element === 'function' ? element : () => element);
-  fireEvent.mouseMove(document, { clientX: 1, clientY: 1 });
+  fireEvent.mouseMove(document, { clientX, clientY });
   // Pointer lookups are throttled.
   await act(() => new Promise((resolve) => setTimeout(resolve, 60)));
 }
@@ -142,6 +142,9 @@ describe('UiEditor', () => {
   });
 
   beforeEach(() => {
+    // happy-dom lays nothing out, so every slot would look like an empty one in the corner of the
+    // viewport. Tests lay out the empty slots they need with `layOutEmpty`.
+    vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([] as unknown as DOMRectList);
     implementerToolsStore.setState({ isOpen: false, isUIEditorEnabled: true, uiSelectedPath: null });
     configInternalStore.setState({ schemas: {} });
   });
@@ -149,6 +152,7 @@ describe('UiEditor', () => {
   afterEach(() => {
     // happy-dom has no elementFromPoint; each test installs its own.
     delete (document as Partial<Document>).elementFromPoint;
+    vi.restoreAllMocks();
   });
 
   it('describes the extension under the pointer and the slot it is in', async () => {
@@ -160,7 +164,7 @@ describe('UiEditor', () => {
     expect(within(card).getByText('From @openmrs/esm-patient-banner-app')).toBeInTheDocument();
     expect(within(card).getByText('Slot from @openmrs/esm-patient-banner-app')).toBeInTheDocument();
     expect(within(card).getByRole('button', { name: 'patient-header-slot' })).toBeInTheDocument();
-    expect(within(card).getByText('Alt+click to pin')).toBeInTheDocument();
+    expect(within(card).getByText('Alt+click or Alt+Enter to pin')).toBeInTheDocument();
   });
 
   it('pins on Alt+click, without the click reaching the application, and releases on a second one', async () => {
@@ -180,7 +184,7 @@ describe('UiEditor', () => {
 
     fireEvent.click(screen.getByText('Deceased'), { altKey: true });
     expect(within(getCard()).getByText('deceased-tag')).toBeInTheDocument();
-    expect(within(getCard()).getByText('Alt+click to pin')).toBeInTheDocument();
+    expect(within(getCard()).getByText('Alt+click or Alt+Enter to pin')).toBeInTheDocument();
   });
 
   it('leaves plain clicks to the application', async () => {
@@ -193,7 +197,7 @@ describe('UiEditor', () => {
     fireEvent.click(link);
 
     expect(reachedApplication).toHaveBeenCalled();
-    expect(within(getCard()).getByText('Alt+click to pin')).toBeInTheDocument();
+    expect(within(getCard()).getByText('Alt+click or Alt+Enter to pin')).toBeInTheDocument();
   });
 
   it("changes an unpinned card's target from inside it without pinning it", async () => {
@@ -206,7 +210,7 @@ describe('UiEditor', () => {
     await user.click(within(getCard()).getByRole('button', { name: 'Configure this slot' }));
 
     expect(within(getCard()).getByText('patient-banner-tags-slot', { selector: 'span' })).toBeInTheDocument();
-    expect(within(getCard()).getByText('Alt+click to pin')).toBeInTheDocument();
+    expect(within(getCard()).getByText('Alt+click or Alt+Enter to pin')).toBeInTheDocument();
   });
 
   it('pins and releases a target reached from inside the card on Alt+click on the card', async () => {
@@ -223,7 +227,48 @@ describe('UiEditor', () => {
 
     fireEvent.click(getCard(), { altKey: true });
 
-    expect(within(getCard()).getByText('Alt+click to pin')).toBeInTheDocument();
+    expect(within(getCard()).getByText('Alt+click or Alt+Enter to pin')).toBeInTheDocument();
+  });
+
+  it('pins on Alt+Enter on a focused element, without the key reaching the application, and releases on a second one', () => {
+    renderUiEditor();
+    const link = screen.getByText('Joshua Johnson');
+    const reachedApplication = vi.fn();
+    link.addEventListener('keydown', reachedApplication);
+
+    fireEvent.keyDown(link, { key: 'Enter', altKey: true });
+
+    expect(reachedApplication).not.toHaveBeenCalled();
+    expect(within(getCard()).getByText('patient-banner')).toBeInTheDocument();
+    expect(within(getCard()).getByText(/Pinned/)).toBeInTheDocument();
+
+    fireEvent.keyDown(link, { key: 'Enter', altKey: true });
+
+    expect(within(getCard()).getByText('Alt+click or Alt+Enter to pin')).toBeInTheDocument();
+  });
+
+  it('leaves Enter without Alt to the application', () => {
+    renderUiEditor();
+    const link = screen.getByText('Joshua Johnson');
+    const reachedApplication = vi.fn();
+    link.addEventListener('keydown', reachedApplication);
+
+    fireEvent.keyDown(link, { key: 'Enter' });
+
+    expect(reachedApplication).toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('pins and releases what the card shows on Alt+Enter inside the card', () => {
+    renderUiEditor();
+    fireEvent.keyDown(screen.getByText('Joshua Johnson'), { key: 'Enter', altKey: true });
+    const slotButton = within(getCard()).getByRole('button', { name: 'patient-header-slot' });
+
+    fireEvent.keyDown(slotButton, { key: 'Enter', altKey: true });
+    expect(within(getCard()).getByText('Alt+click or Alt+Enter to pin')).toBeInTheDocument();
+
+    fireEvent.keyDown(slotButton, { key: 'Enter', altKey: true });
+    expect(within(getCard()).getByText(/Pinned/)).toBeInTheDocument();
   });
 
   it('closes a pinned card on Escape', async () => {
@@ -520,7 +565,72 @@ describe('UiEditor', () => {
     expect(within(getCard()).getByRole('button', { name: 'Configure this extension instance' })).toBeInTheDocument();
     expect(within(getCard()).getByRole('button', { name: 'Configure this slot' })).toBeInTheDocument();
   });
+
+  describe('empty slots', () => {
+    /** A slot outside any extension, like the navbar's, so no card lists it. */
+    function renderNavbar() {
+      render(
+        <>
+          <header data-testid="navbar">
+            <div
+              data-extension-slot-name="top-nav-info-slot"
+              data-extension-slot-module-name="@openmrs/esm-primary-navigation-app"
+              data-testid="top-nav-info-slot"
+            />
+          </header>
+          <div data-openmrs-implementer-tools>
+            <UiEditor />
+          </div>
+        </>,
+      );
+    }
+
+    it('describes an empty slot where its outline is drawn, though it has no area to hover', async () => {
+      renderNavbar();
+      layOutEmpty(screen.getByTestId('top-nav-info-slot'), 0, 500);
+
+      await hover(screen.getByTestId('navbar'), { clientX: 510, clientY: 20 });
+
+      expect(within(getCard()).getByText('top-nav-info-slot')).toBeInTheDocument();
+      expect(queryHighlight('top-nav-info-slot')).toHaveStyle({ left: '500px', width: '24px' });
+    });
+
+    it('pins an empty slot on Alt+click where its outline is drawn', () => {
+      renderNavbar();
+      layOutEmpty(screen.getByTestId('top-nav-info-slot'), 0, 500);
+
+      fireEvent.click(screen.getByTestId('navbar'), { altKey: true, clientX: 510, clientY: 20 });
+
+      expect(within(getCard()).getByText('top-nav-info-slot')).toBeInTheDocument();
+      expect(within(getCard()).getByText('Pinned · Alt+click or Alt+Enter to unpin, Esc to close')).toBeInTheDocument();
+    });
+
+    it('leaves the page under an empty slot alone away from its outline', async () => {
+      renderNavbar();
+      layOutEmpty(screen.getByTestId('top-nav-info-slot'), 0, 500);
+
+      await hover(screen.getByTestId('navbar'), { clientX: 530, clientY: 20 });
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('ignores a slot that is not rendered, whose box is all zeros', async () => {
+      renderNavbar();
+      // The default in these tests: no client rects, as for an element inside `display: none`.
+
+      await hover(screen.getByTestId('navbar'), { clientX: 1, clientY: 1 });
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
 });
+
+/** Lays `element` out as a slot with no extensions: as tall as the navbar, but with no width. */
+function layOutEmpty(element: Element, top: number, left: number) {
+  const box = rect(top, left, 0, 48);
+  element.getBoundingClientRect = () => box;
+  element.getClientRects = () => [box] as unknown as DOMRectList;
+}
 
 function placeAt(element: Element, top: number) {
   element.getBoundingClientRect = () =>

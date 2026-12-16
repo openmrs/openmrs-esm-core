@@ -5,7 +5,14 @@ import { useTranslation } from 'react-i18next';
 import { getExtensionRenderingsStore, useStore } from '@openmrs/esm-framework/src/internal';
 import { implementerToolsStore } from '../store';
 import { type Bounds } from './card-position';
-import { getTargetChain, getTargetKey, type RenderingLookup, type UiEditorTarget } from './ui-editor-targets';
+import {
+  getTargetChain,
+  getTargetKey,
+  implementerToolsAttribute,
+  slotNameAttribute,
+  type RenderingLookup,
+  type UiEditorTarget,
+} from './ui-editor-targets';
 import { UiEditorCard } from './ui-editor-card';
 import { ExitUiEditorButton } from './exit-ui-editor-button';
 import styles from './styles.scss';
@@ -34,8 +41,8 @@ const lookupRendering: RenderingLookup = (renderingId) =>
 
 /**
  * Lets the user hover any part of the application to see which extension renders it and which
- * slot that extension is in, and to open the config for either. Alt+click pins the description so
- * its buttons can be used; plain clicks still reach the application.
+ * slot that extension is in, and to open the config for either. Alt+click, or Alt+Enter on a focused
+ * element, pins the description so its buttons can be used; plain clicks still reach the application.
  */
 export default function UiEditor() {
   const { isOpen: areImplementerToolsOpen } = useStore(implementerToolsStore);
@@ -69,7 +76,7 @@ export default function UiEditor() {
         if (isPinnedRef.current || !element || element.closest('[data-openmrs-implementer-tools]')) {
           return;
         }
-        selectAt(element);
+        selectAt(findEmptySlotAt(clientX, clientY) ?? element);
       }, inspectionIntervalMs),
     [selectAt],
   );
@@ -77,38 +84,55 @@ export default function UiEditor() {
   useEffect(() => {
     const handleMouseMove = (event: MouseEvent) => inspectAt(event.clientX, event.clientY);
 
-    const handleClick = (event: MouseEvent) => {
-      const element = event.target instanceof Element ? event.target : null;
-      if (!event.altKey || !element) {
-        return;
-      }
-
-      // Alt+click on the card pins or releases whatever it shows, which is the only way to pin a
+    /**
+     * Alt+click and Alt+Enter on `element` pin what `targetElement` is in, or release the pinned
+     * target. Returns whether the gesture was the editor's, which the application must then not see.
+     */
+    const handlePinGesture = (element: Element, targetElement: Element) => {
+      // On the card the gesture pins or releases whatever it shows, which is the only way to pin a
       // target reached from inside the card, such as a slot picked from the breadcrumb.
       if (element.closest('[data-openmrs-ui-editor-card]')) {
-        event.preventDefault();
-        event.stopPropagation();
         setIsPinned((pinned) => !pinned);
-        return;
+        return true;
       }
 
       if (element.closest('[data-openmrs-implementer-tools]')) {
-        return;
+        return false;
       }
-
-      // Alt+click would otherwise reach the application, and on macOS it downloads links.
-      event.preventDefault();
-      event.stopPropagation();
 
       if (isPinnedRef.current) {
         setIsPinned(false);
-        selectAt(element);
+        selectAt(targetElement);
       } else {
-        const chain = getTargetChain(element, lookupRendering);
+        const chain = getTargetChain(targetElement, lookupRendering);
         if (chain.length) {
           setSelection({ chain, index: 0 });
           setIsPinned(true);
         }
+      }
+      return true;
+    };
+
+    const handleClick = (event: MouseEvent) => {
+      const element = event.target instanceof Element ? event.target : null;
+      // Alt+click would otherwise reach the application, and on macOS it downloads links.
+      if (
+        event.altKey &&
+        element &&
+        handlePinGesture(element, findEmptySlotAt(event.clientX, event.clientY) ?? element)
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+
+    // Browsers turn Alt+Enter into a click with Alt held only on some elements, such as links, so the
+    // key itself is handled. Preventing it also keeps the application from acting on it.
+    const handleActivationKey = (event: KeyboardEvent) => {
+      const element = event.target instanceof Element ? event.target : null;
+      if (event.key === 'Enter' && event.altKey && element && handlePinGesture(element, element)) {
+        event.preventDefault();
+        event.stopPropagation();
       }
     };
 
@@ -134,6 +158,7 @@ export default function UiEditor() {
     document.addEventListener('mousemove', handleMouseMove);
     document.addEventListener('click', handleClick, true);
     document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('keydown', handleActivationKey, true);
     window.addEventListener('scroll', handleLayoutChange, { capture: true, passive: true });
     window.addEventListener('resize', handleLayoutChange);
 
@@ -141,6 +166,7 @@ export default function UiEditor() {
       document.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('click', handleClick, true);
       document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('keydown', handleActivationKey, true);
       window.removeEventListener('scroll', handleLayoutChange, { capture: true });
       window.removeEventListener('resize', handleLayoutChange);
       cancelAnimationFrame(frame);
@@ -252,8 +278,7 @@ interface HighlightProps {
 
 function Highlight({ target, isPreview }: HighlightProps) {
   const { t } = useTranslation();
-  const rect = target.element.getBoundingClientRect();
-  const isEmpty = rect.width < minimumHighlightSize.width / 2 || rect.height < minimumHighlightSize.height / 2;
+  const { isEmpty, ...box } = getHighlightBox(target.element);
   const name = target.kind === 'slot' ? target.slotName : target.extensionId;
 
   return (
@@ -263,23 +288,51 @@ function Highlight({ target, isPreview }: HighlightProps) {
         [styles.extensionHighlight]: target.kind === 'extension',
         [styles.dashedHighlight]: isPreview || isEmpty,
       })}
-      style={{
-        top: rect.top,
-        left: rect.left,
-        width: Math.max(rect.width, minimumHighlightSize.width),
-        height: Math.max(rect.height, minimumHighlightSize.height),
-      }}
+      style={box}
     >
       {/* Drawn inside the outline when there is no room above it. */}
       <span
         className={classNames(styles.highlightLabel, {
-          [styles.highlightLabelInside]: rect.top < highlightLabelHeight,
+          [styles.highlightLabelInside]: box.top < highlightLabelHeight,
         })}
       >
         {isEmpty ? t('emptySlotLabel', '{{name}} · empty', { name, interpolation: { escapeValue: false } }) : name}
       </span>
     </div>
   );
+}
+
+/**
+ * Where the outline of `element` is drawn: its own box, grown to a minimum size. `isEmpty` marks a
+ * box too small to see, which is how an empty slot usually renders.
+ */
+function getHighlightBox(element: HTMLElement) {
+  const rect = element.getBoundingClientRect();
+  return {
+    top: rect.top,
+    left: rect.left,
+    width: Math.max(rect.width, minimumHighlightSize.width),
+    height: Math.max(rect.height, minimumHighlightSize.height),
+    isEmpty: rect.width < minimumHighlightSize.width / 2 || rect.height < minimumHighlightSize.height / 2,
+  };
+}
+
+/**
+ * The empty slot whose outline would cover the point, if any. An empty slot has no area for
+ * `elementFromPoint()` to find, so it is hovered where its outline is drawn instead.
+ */
+function findEmptySlotAt(clientX: number, clientY: number): HTMLElement | undefined {
+  const slots = Array.from(document.querySelectorAll<HTMLElement>(`[${slotNameAttribute}]`));
+  // The innermost and latest slots come last, and are the ones drawn on top.
+  return slots.reverse().find((slot) => {
+    // A slot that is not rendered, such as one inside `display: none`, has no box, and the zeros
+    // it reports instead would claim the corner of the viewport.
+    if (slot.closest(`[${implementerToolsAttribute}]`) || slot.getClientRects().length === 0) {
+      return false;
+    }
+    const { isEmpty, top, left, width, height } = getHighlightBox(slot);
+    return isEmpty && clientX >= left && clientX < left + width && clientY >= top && clientY < top + height;
+  });
 }
 
 /**
