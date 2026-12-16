@@ -9,12 +9,14 @@ import {
 } from '@carbon/react';
 import { getCoreTranslation } from '@openmrs/esm-translations';
 import { useOnVisible } from '@openmrs/esm-react-utils';
+import { type FHIRLocationResource } from '@openmrs/esm-emr-api';
 import { useLocationByUuid, useLocations } from './location-picker.resource';
 import styles from './location-picker.module.scss';
 
 interface LocationPickerProps {
   selectedLocationUuid?: string;
   defaultLocationUuid?: string;
+  pinnedLocation?: FHIRLocationResource;
   locationTag?: string;
   locationsPerRequest?: number;
   onChange: (locationUuid?: string) => void;
@@ -23,6 +25,7 @@ interface LocationPickerProps {
 export const LocationPicker: React.FC<LocationPickerProps> = ({
   selectedLocationUuid,
   defaultLocationUuid,
+  pinnedLocation,
   locationTag,
   locationsPerRequest = 50,
   onChange,
@@ -30,7 +33,7 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const searchId = useId();
 
-  const { location: defaultLocation } = useLocationByUuid(defaultLocationUuid);
+  const { location: defaultLocation } = useLocationByUuid(pinnedLocation ? undefined : defaultLocationUuid);
 
   const {
     locations: fetchedLocations,
@@ -42,11 +45,12 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
   } = useLocations(locationTag, locationsPerRequest, searchTerm);
 
   const locations = useMemo(() => {
-    if (defaultLocation && !searchTerm && defaultLocationUuid) {
-      return [defaultLocation, ...fetchedLocations.filter(({ resource }) => resource.id !== defaultLocationUuid)];
+    const firstLocation = pinnedLocation ?? defaultLocation;
+    if (firstLocation && !searchTerm) {
+      return [firstLocation, ...fetchedLocations.filter(({ resource }) => resource.id !== firstLocation.resource.id)];
     }
     return fetchedLocations ?? [];
-  }, [defaultLocation, fetchedLocations, defaultLocationUuid, searchTerm]);
+  }, [pinnedLocation, defaultLocation, fetchedLocations, searchTerm]);
 
   const handleSearchChange = useCallback(
     (searchQuery: string) => {

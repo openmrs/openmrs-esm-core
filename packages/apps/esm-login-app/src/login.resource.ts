@@ -3,8 +3,12 @@ import useSwrImmutable from 'swr/immutable';
 import { fhirBaseUrl, openmrsFetch, type FetchResponse } from '@openmrs/esm-framework';
 import type { LocationResponse } from './types';
 
-export function useValidateLocationUuid(userPreferredLocationUuid: string) {
-  const url = userPreferredLocationUuid ? `${fhirBaseUrl}/Location?_id=${userPreferredLocationUuid}` : null;
+export function useValidateLocationUuid(locationUuid?: string, locationTag?: string) {
+  const params = new URLSearchParams({ _id: locationUuid ?? '' });
+  if (locationTag) {
+    params.set('_tag', locationTag);
+  }
+  const url = locationUuid ? `${fhirBaseUrl}/Location?${params}` : null;
   const { data, error, isLoading } = useSwrImmutable<FetchResponse<LocationResponse>>(url, openmrsFetch, {
     shouldRetryOnError(err) {
       if (err?.response?.status) {

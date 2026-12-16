@@ -58,6 +58,10 @@ const mockSetUserProperties = vi.mocked(setUserProperties);
 const mockShowSnackbar = vi.mocked(showSnackbar);
 const mockNavigate = vi.mocked(navigate);
 
+beforeEach(() => {
+  window.localStorage.clear();
+});
+
 describe('LocationPickerView', () => {
   beforeEach(() => {
     mockUseConfig.mockReturnValue(mockConfig);
@@ -171,6 +175,57 @@ describe('LocationPickerView', () => {
 
       expect(mockSetUserProperties).not.toHaveBeenCalled();
       expect(mockShowSnackbar).not.toHaveBeenCalled();
+    });
+
+    it('preselects the last confirmed location on the next login without skipping confirmation', async () => {
+      const user = userEvent.setup();
+      const account = { uuid: userUuid, display: 'Testy McTesterface', userProperties: {} } as LoggedInUser;
+      const firstSession: Session = { authenticated: true, sessionId: 'first-login', user: account };
+      const sessionLocation = { uuid: secondLocation.uuid, display: secondLocation.name, links: [] };
+      mockUseSession.mockReturnValue(firstSession);
+      mockSetSessionLocation.mockResolvedValue({ ...firstSession, sessionLocation });
+
+      const locations = [fistLocation, secondLocation].map(({ uuid, name }) => ({
+        resource: { ...validatingLocationSuccessResponse.data.entry[0].resource, id: uuid, name },
+      }));
+      mockOpenmrsFetch.mockImplementation(async (url) => {
+        const uuid = new URL(url, window.location.origin).searchParams.get('_id');
+        const entry = uuid ? locations.filter(({ resource }) => resource.id === uuid) : locations;
+        return {
+          ok: true,
+          data: { resourceType: 'Bundle', type: 'searchset', total: entry.length, entry },
+        } as FetchResponse<unknown>;
+      });
+
+      const renderLoginPicker = () =>
+        render(
+          <SWRConfig value={{ provider: () => new Map() }}>
+            <MemoryRouter>
+              <LocationPickerView />
+            </MemoryRouter>
+          </SWRConfig>,
+        );
+      const view = renderLoginPicker();
+      await user.click(await screen.findByRole('radio', { name: secondLocation.name }));
+      expect(screen.getByRole('checkbox', { name: /remember my location for future logins/i })).not.toBeChecked();
+      await user.click(screen.getByRole('button', { name: /confirm/i }));
+      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: mockConfig.links.loginSuccess }));
+      expect(mockSetSessionLocation).toHaveBeenCalledWith(secondLocation.uuid, expect.anything());
+      expect(mockSetUserProperties).not.toHaveBeenCalled();
+      view.unmount();
+
+      mockSetSessionLocation.mockClear();
+      mockNavigate.mockClear();
+      const freshSession = { ...firstSession, sessionId: 'second-login' };
+      mockUseSession.mockReturnValue(freshSession);
+      mockSetSessionLocation.mockResolvedValue({ ...freshSession, sessionLocation });
+      renderLoginPicker();
+
+      await waitFor(() => expect(screen.getByRole('radio', { name: secondLocation.name })).toBeChecked());
+      expect(mockSetSessionLocation).not.toHaveBeenCalled();
+      expect(mockNavigate).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', { name: /confirm/i }));
+      expect(mockSetSessionLocation).toHaveBeenCalledExactlyOnceWith(secondLocation.uuid, expect.anything());
     });
 
     it('automatically redirects when user has a valid saved location preference', async () => {

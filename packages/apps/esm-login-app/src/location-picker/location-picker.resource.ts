@@ -26,7 +26,11 @@ export function useDefaultLocation(isUpdateFlow: boolean) {
 
   const defaultLocation = useMemo(() => userProperties?.defaultLocation, [userProperties?.defaultLocation]);
 
-  const { isLocationValid, defaultLocation: defaultLocationFhir } = useValidateLocationUuid(defaultLocation);
+  const {
+    isLocationValid,
+    defaultLocation: defaultLocationFhir,
+    isLoading: isLoadingDefaultLocation,
+  } = useValidateLocationUuid(defaultLocation);
 
   useEffect(() => {
     if (defaultLocation) {
@@ -85,6 +89,7 @@ export function useDefaultLocation(isUpdateFlow: boolean) {
 
   return {
     defaultLocationFhir,
+    isLoadingDefaultLocation,
     defaultLocation: isLocationValid ? defaultLocation : null,
     updateDefaultLocation,
     savePreference,
@@ -116,4 +121,12 @@ export function useLocationCount(useLoginLocationTag: boolean) {
     }),
     [data, isLoading, error],
   );
+}
+
+export function useRememberedLoginLocation(locationUuid?: string, locationTag?: string) {
+  const { defaultLocation: entries, isLocationValid, error } = useValidateLocationUuid(locationUuid, locationTag);
+  if (!locationUuid || !isLocationValid || error) {
+    return undefined;
+  }
+  return entries.find(({ resource }) => resource?.id === locationUuid && resource.status !== 'inactive');
 }
