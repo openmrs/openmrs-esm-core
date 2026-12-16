@@ -1,6 +1,6 @@
 /** @module @category API */
 import { reportError } from '@openmrs/esm-error-handling';
-import { createGlobalStore } from '@openmrs/esm-state';
+import { createGlobalStore, setLocalStorageScope } from '@openmrs/esm-state';
 import { isUndefined } from 'lodash-es';
 import { OpenmrsFetchError, openmrsFetch, restBaseUrl, sessionEndpoint } from './openmrs-fetch';
 import type { LoggedInUser, SessionLocation, Privilege, Role, Session, FetchResponse } from './types';
@@ -209,6 +209,7 @@ export function setUserLanguage(data: Session) {
 }
 
 sessionStore.subscribe((state: SessionStore) => {
+  setLocalStorageScope(state.loaded ? (state.session.user?.uuid ?? null) : null);
   if (state.loaded && state.session) {
     setUserLanguage(state.session);
   }
