@@ -39,6 +39,7 @@ export const DashboardExtension = ({ path, title, basePath, icon }: DashboardExt
   return (
     <div key={path}>
       <ConfigurableLink
+        aria-current={isActive ? 'page' : undefined}
         className={classNames('cds--side-nav__link', { 'active-left-nav-link': isActive })}
         to={`${basePath}/${encodeURIComponent(path)}`}
       >

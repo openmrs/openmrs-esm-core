@@ -45,7 +45,7 @@
       "outputs": ["dist/**"]
     },
     "document": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["@openmrs/typedoc-plugin-file-categories#build"],
       "inputs": ["$TURBO_ROOT$/packages/framework/**/src/**/*.{ts,tsx}", "!$TURBO_ROOT$/packages/framework/**/src/**/*.test.{ts,tsx}"],
       "outputs": ["docs/**/*.md"]
     },

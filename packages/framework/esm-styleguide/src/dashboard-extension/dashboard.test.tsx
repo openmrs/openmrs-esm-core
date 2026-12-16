@@ -28,6 +28,7 @@ describe('DashboardExtension', () => {
 
       const link = screen.getByRole('link');
       expect(link).toHaveClass('active-left-nav-link');
+      expect(link).toHaveAttribute('aria-current', 'page');
     });
 
     it('is active when path segments match (partial match)', () => {
@@ -42,6 +43,7 @@ describe('DashboardExtension', () => {
 
       const link = screen.getByRole('link');
       expect(link).not.toHaveClass('active-left-nav-link');
+      expect(link).not.toHaveAttribute('aria-current');
     });
 
     it('handles empty path (returns false)', () => {

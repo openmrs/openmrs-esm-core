@@ -8,17 +8,16 @@ const {
 } = require('@rspack/core');
 const { ModuleFederationPlugin } = require('@module-federation/enhanced/rspack');
 const CleanWebpackPlugin = require('clean-webpack-plugin').CleanWebpackPlugin;
-const HtmlWebpackPlugin = require('html-webpack-plugin');
 const BundleAnalyzerPlugin = require('webpack-bundle-analyzer').BundleAnalyzerPlugin;
 const WebpackPwaManifest = require('webpack-pwa-manifest');
 const { basename, dirname, resolve } = require('path');
 const { mkdirSync, readdirSync, statSync, readFileSync, writeFileSync } = require('node:fs');
 const sass = require('sass-embedded');
 const semver = require('semver');
-const { removeTrailingSlash, getTimestamp } = require('./tools/helpers');
-const { StartupPreloadPlugin } = require('./tools/startup-preload-plugin');
+const { getTimestamp, normalizeEnvironment, removeTrailingSlash } = require('./tools/helpers');
+const { ShellHtmlPlugin } = require('./tools/shell-html-plugin');
 
-const { name, version, dependencies } = require('./package.json');
+const { name, version, dependencies, devDependencies } = require('./package.json');
 const sharedDependencies = require('./dependencies.json');
 const frameworkVersion = require('@openmrs/esm-framework/package.json').version;
 
@@ -50,7 +49,7 @@ const openmrsApiUrl = removeTrailingSlash(process.env.OMRS_API_URL || '/openmrs'
 const openmrsPublicPath = removeTrailingSlash(process.env.OMRS_PUBLIC_PATH || '/openmrs/spa');
 const openmrsProxyTarget = process.env.OMRS_PROXY_TARGET || 'https://dev3.openmrs.org/';
 const openmrsPageTitle = process.env.OMRS_PAGE_TITLE || 'OpenMRS';
-const openmrsFavicon = process.env.OMRS_FAVICON || `${openmrsPublicPath}/favicon.ico`;
+const openmrsFavicon = process.env.OMRS_FAVICON;
 /**
  * Resolves the target environment from OMRS_ENV, falling back to NODE_ENV / build mode.
  *
@@ -65,19 +64,7 @@ function resolveEnvironment(buildMode) {
   const raw = process.env.OMRS_ENV;
 
   if (raw) {
-    switch (raw) {
-      case 'production':
-      case 'prod':
-        return 'production';
-      case 'development':
-      case 'dev':
-        return 'development';
-      case 'test':
-        return 'test';
-      default:
-        console.warn(`Unknown OMRS_ENV value "${raw}", defaulting to "production".`);
-        return 'production';
-    }
+    return normalizeEnvironment(raw);
   }
 
   // No explicit OMRS_ENV — derive from NODE_ENV or build mode.
@@ -91,11 +78,7 @@ const openmrsImportmapUrl = process.env.OMRS_ESM_IMPORTMAP_URL || `${openmrsPubl
 const openmrsRoutesDef = process.env.OMRS_ROUTES;
 const openmrsRoutesUrl = process.env.OMRS_ROUTES_URL || `${openmrsPublicPath}/routes.registry.json`;
 const openmrsCoreApps = process.env.OMRS_ESM_CORE_APPS_DIR || resolve(__dirname, '../../apps');
-const openmrsConfigUrls = (process.env.OMRS_CONFIG_URLS || '')
-  .split(';')
-  .filter((url) => url.length > 0)
-  .map((url) => JSON.stringify(url))
-  .join(', ');
+const openmrsConfigUrls = (process.env.OMRS_CONFIG_URLS || '').split(';').filter((url) => url.length > 0);
 const openmrsJsCssAssets = (process.env.OMRS_JS_CSS_ASSETS || '').split(';').filter((filePath) => filePath.length > 0);
 
 const openmrsCleanBeforeBuild =
@@ -454,43 +437,39 @@ module.exports = (env, argv = []) => {
     },
     plugins: [
       openmrsCleanBeforeBuild && new CleanWebpackPlugin(),
-      new HtmlWebpackPlugin({
-        inject: false,
-        scriptLoading: 'blocking',
-        publicPath: openmrsPublicPath,
-        template: resolve(__dirname, 'src/index.ejs'),
-        templateParameters: {
-          openmrsApiUrl,
-          openmrsPublicPath,
-          openmrsFavicon,
-          openmrsPageTitle,
-          openmrsDefaultLocale,
-          openmrsImportmapDef,
-          openmrsImportmapUrl,
-          openmrsRoutesDef,
-          openmrsRoutesUrl,
-          openmrsEnvironment,
-          openmrsConfigUrls,
-          openmrsCoreImportmap: appPatterns.length > 0 && JSON.stringify(coreImportmap),
-          openmrsCoreRoutes: Object.keys(coreRoutes).length > 0 && JSON.stringify({ routes: coreRoutes }),
-          openmrsCssFilename,
-          openmrsExtraAssets: openmrsJsCssAssets.map((fileName) => 'assets/' + basename(fileName)),
-        },
-      }),
-      new StartupPreloadPlugin(['run']),
       new WebpackPwaManifest({
-        name: openmrsPageTitle,
-        short_name: openmrsPageTitle,
-        publicPath: openmrsPublicPath,
-        description: 'Open source Health IT by and for the entire planet, starting with the developing world.',
-        background_color: '#ffffff',
-        theme_color: '#005d5d',
+        // Only the icons are used; ShellHtmlPlugin replaces this manifest with its own.
+        filename: 'pwa-manifest.json',
         icons: [
           {
             src: resolve(__dirname, 'src/assets/logo-512.png'),
             sizes: [96, 128, 144, 192, 256, 384, 512],
           },
         ],
+      }),
+      new ShellHtmlPlugin({
+        startupChunkGroups: ['run'],
+        stylesheets: [openmrsCssFilename],
+        pwaManifest: 'pwa-manifest.json',
+        shellOptions: {
+          // `renderShell()` treats empty paths as unset, so the root is passed as `/`.
+          apiUrl: openmrsApiUrl || '/',
+          spaPath: openmrsPublicPath || '/',
+          favicon: openmrsFavicon,
+          pageTitle: openmrsPageTitle,
+          defaultLocale: openmrsDefaultLocale,
+          importmap: openmrsImportmapDef
+            ? { type: 'inline', value: openmrsImportmapDef }
+            : { type: 'url', value: openmrsImportmapUrl },
+          routes: openmrsRoutesDef
+            ? { type: 'inline', value: openmrsRoutesDef }
+            : { type: 'url', value: openmrsRoutesUrl },
+          env: openmrsEnvironment,
+          configUrls: openmrsConfigUrls,
+          coreImportmap: appPatterns.length > 0 ? coreImportmap : undefined,
+          coreRoutes: Object.keys(coreRoutes).length > 0 ? coreRoutes : undefined,
+          extraAssets: openmrsJsCssAssets.map((fileName) => 'assets/' + basename(fileName)),
+        },
       }),
       new CopyRspackPlugin({
         patterns: [
@@ -519,7 +498,7 @@ module.exports = (env, argv = []) => {
         dts: false,
         shared: sharedDependencies.reduce((obj, depName) => {
           // This just attempts to align the requiredVersion with what we usually have in peerDependencies
-          let version = dependencies[depName];
+          let version = devDependencies[depName] ?? dependencies[depName];
 
           if (version) {
             if (version.startsWith('^')) {

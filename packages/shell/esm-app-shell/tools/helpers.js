@@ -10,6 +10,29 @@ exports.removeTrailingSlash = (path) => {
 };
 
 /**
+ * Maps an environment name to the environment the app shell runs in. Accepts `prod` and `dev` as aliases.
+ * An unset value is `production`; an unknown one is `production` with a warning.
+ *
+ * @param {string} [name]
+ * @returns {"production" | "development" | "test"}
+ */
+exports.normalizeEnvironment = (name) => {
+  switch (name || 'production') {
+    case 'production':
+    case 'prod':
+      return 'production';
+    case 'development':
+    case 'dev':
+      return 'development';
+    case 'test':
+      return 'test';
+    default:
+      console.warn(`Unknown environment "${name}", defaulting to "production".`);
+      return 'production';
+  }
+};
+
+/**
  * Left-pads a number to ensure it is exactly two characters
  *
  * @param {string | number} num - The number to pad

@@ -2,6 +2,7 @@
 
 import yargs, { type Argv } from 'yargs';
 import { fork } from 'child_process';
+import { existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   getAvailablePort,
@@ -18,13 +19,12 @@ import {
 import type * as commands from './commands';
 
 const runner = resolve(import.meta.dirname, `runner.js`);
-const root = resolve(import.meta.dirname, '..');
 
 type Commands = typeof commands;
 type CommandNames = keyof Commands;
 
 function runCommand<T extends CommandNames>(type: T, args: Parameters<Commands[T]>[0]) {
-  const ps = fork(runner, [], { cwd: type === 'runBuild' ? root : process.cwd() });
+  const ps = fork(runner, [], { cwd: process.cwd() });
 
   ps.send({
     type,
@@ -214,6 +214,16 @@ export function buildCli(y: Argv) {
         .option('page-title', {
           default: 'OpenMRS',
           describe: 'The title of the web app usually displayed in the browser tab.',
+          type: 'string',
+        })
+        .option('favicon', {
+          describe:
+            'The favicon to use. Can be a path to a local file, which is copied into the build directory, or a URL. Defaults to favicon.ico under the spa-path.',
+          type: 'string',
+          coerce: (arg: string) => {
+            const path = resolve(process.cwd(), arg);
+            return !/^https?:\/\//.test(arg) && existsSync(path) && statSync(path).isFile() ? path : arg;
+          },
         })
         .option('api-url', {
           default: '/openmrs/',
@@ -400,11 +410,12 @@ export function buildCli(y: Argv) {
       '`build --build-config` and `assemble --config` read JSON config files. Distributions usually keep these as ' +
         '`spa-build-config.json` and `spa-assemble-config.json`. `assemble` reads `spa-build-config.json` by default, so ' +
         'one file with both sets of keys also works. The keys used by `build` are:\n' +
-        '  `apiUrl`, `spaPath`, `configPaths`, `configUrls`, `importmap`, `routes`, `pageTitle`, `defaultLocale`, ' +
-        '`env`, `compress`, `compressGzip`, and `compressBrotli`;\n' +
+        '  `apiUrl`, `spaPath`, `configPaths`, `configUrls`, `assets`, `importmap`, `routes`, `pageTitle`, ' +
+        '`favicon`, `defaultLocale`, `env`, `compress`, `compressGzip`, and `compressBrotli`;\n' +
         'each of which is equivalent to the corresponding command line argument (see `openmrs build --help`). ' +
-        '`configPaths` and `configUrls` are JSON arrays. Keys in the config file take precedence over the ' +
-        'corresponding command line flags, except for `importmap`, `routes` and `defaultLocale`.\n' +
+        '`configPaths`, `configUrls` and `assets` are JSON arrays. Keys in the config file take precedence over ' +
+        'the corresponding command line flags, except for `importmap`, `routes`, `defaultLocale` and `assets`, ' +
+        'where a flag that is passed wins.\n' +
         'The keys used by `assemble` are:\n' +
         '  frontendModules  \tAn object which specifies which frontend modules to include. It should have package names ' +
         'for keys and versions for values.\n' +

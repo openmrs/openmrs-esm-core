@@ -17,13 +17,21 @@
       background-color: $ui-01;
     }
 
+    &:focus:not(:focus-visible) {
+      outline-color: transparent;
+    }
+
     // Active menu item
     &:global(.active-left-nav-link) {
       color: $ui-05;
       border-inline-start: layout.$spacing-02 solid var(--brand-01);
       background-color: $ui-03;
-      outline: none;
       padding: 0 layout.$spacing-04;
+
+      // The border above already marks the current page.
+      &::before {
+        content: none;
+      }
     }
   }
 }
