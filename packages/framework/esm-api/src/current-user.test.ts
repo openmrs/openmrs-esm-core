@@ -17,6 +17,7 @@ import {
 import type * as openmrsFetchExport from './openmrs-fetch';
 import { OpenmrsFetchError, openmrsFetch } from './openmrs-fetch';
 import { reportError } from '@openmrs/esm-error-handling';
+import { setLocalStorageScope } from '@openmrs/esm-state';
 import type { LoggedInUser, Privilege, Role, Session } from './types';
 
 // Mock only the function calls, not constants
@@ -32,8 +33,17 @@ vi.mock('@openmrs/esm-error-handling', () => ({
   reportError: vi.fn(),
 }));
 
+vi.mock('@openmrs/esm-state', async () => {
+  const actual = await vi.importActual<typeof import('@openmrs/esm-state')>('@openmrs/esm-state');
+  return {
+    ...actual,
+    setLocalStorageScope: vi.fn(),
+  };
+});
+
 const mockOpenmrsFetch = vi.mocked(openmrsFetch);
 const mockReportError = vi.mocked(reportError);
+const mockSetLocalStorageScope = vi.mocked(setLocalStorageScope);
 
 function createFetchError(status: number, responseBody: unknown = null) {
   return new OpenmrsFetchError('/openmrs/ws/rest/v1/session', { status } as Response, responseBody as any, Error());
@@ -965,5 +975,32 @@ describe('logout', () => {
 
     await expect(logout()).rejects.toBe(error);
     expect(sessionStore.getState()).toEqual(before);
+  });
+});
+
+describe('localStorage store scope', () => {
+  beforeEach(() => {
+    mockSetLocalStorageScope.mockClear();
+  });
+
+  it('scopes localStorage stores to the signed-in user once the session loads', () => {
+    sessionStore.setState(
+      { loaded: true, session: { authenticated: true, sessionId: 'abc', user: { uuid: 'user-1' } as LoggedInUser } },
+      true,
+    );
+
+    expect(mockSetLocalStorageScope).toHaveBeenLastCalledWith('user-1');
+  });
+
+  it('clears the scope when the session has no user', () => {
+    clearCurrentUser();
+
+    expect(mockSetLocalStorageScope).toHaveBeenLastCalledWith(null);
+  });
+
+  it('clears the scope while the session is not loaded', () => {
+    sessionStore.setState({ loaded: false, session: null }, true);
+
+    expect(mockSetLocalStorageScope).toHaveBeenLastCalledWith(null);
   });
 });
