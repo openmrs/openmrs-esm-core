@@ -694,4 +694,40 @@ describe('storage types', () => {
       expect(store.getState().count).toBe(0);
     });
   });
+
+  describe('when an inactive localStorage store is activated', () => {
+    it('should reset to the initial state given on activation, not the earlier fallback', () => {
+      const storeName = getUniqueStoreName('activated-store');
+      getGlobalStore(storeName, {}, 'localStorage');
+      const store = createGlobalStore<{ count: number }>(storeName, { count: 0 }, 'localStorage');
+      store.setState({ count: 5 });
+
+      setLocalStorageScope(null);
+
+      expect(store.getState()).toEqual({ count: 0 });
+    });
+
+    it('should keep the saved state of the user over the initial state given on activation', () => {
+      const storeName = getUniqueStoreName('activated-store');
+      localStorageMock.setItem(`user-1:${storeName}`, JSON.stringify({ state: { count: 7 }, version: 0 }));
+      getGlobalStore(storeName, {}, 'localStorage');
+
+      const store = createGlobalStore(storeName, { count: 0, other: 1 }, 'localStorage');
+
+      expect(store.getState()).toEqual({ count: 7, other: 1 });
+    });
+
+    it('should leave a store registered over the inactive one alone on scope changes', () => {
+      const storeName = getUniqueStoreName('activated-store');
+      getGlobalStore(storeName, { count: 0 }, 'localStorage');
+      const store = registerGlobalStore(
+        storeName,
+        createStore(() => ({ count: 1 })),
+      );
+
+      setLocalStorageScope(null);
+
+      expect(store.getState()).toEqual({ count: 1 });
+    });
+  });
 });
