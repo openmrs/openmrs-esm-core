@@ -41,5 +41,3 @@ export function subscribeTo<T>(store: any, select: (state: T) => any, callback: 
   callback(select(store.getState()));
   return unsubscribe;
 }
-
-export function setLocalStorageScope(_scope: string | null) {}
