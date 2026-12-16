@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createStore } from 'zustand/vanilla';
-import { createGlobalStore, registerGlobalStore, getGlobalStore, subscribeTo } from './state';
+import { createGlobalStore, registerGlobalStore, getGlobalStore, subscribeTo, setLocalStorageScope } from './state';
 
 // Helper to generate unique store names for test isolation
 let storeCounter = 0;
@@ -553,9 +553,11 @@ describe('storage types', () => {
     localStorageMock = createMemoryStorage();
     vi.stubGlobal('sessionStorage', sessionStorageMock);
     vi.stubGlobal('localStorage', localStorageMock);
+    setLocalStorageScope('user-1');
   });
 
   afterEach(() => {
+    setLocalStorageScope(null);
     vi.unstubAllGlobals();
   });
 
@@ -585,13 +587,13 @@ describe('storage types', () => {
     const store = createGlobalStore(storeName, { count: 0 }, 'localStorage');
     store.setState({ count: 3 });
 
-    expect(JSON.parse(localStorageMock.getItem(storeName) ?? '{}').state).toEqual({ count: 3 });
+    expect(JSON.parse(localStorageMock.getItem(`user-1:${storeName}`) ?? '{}').state).toEqual({ count: 3 });
     expect(sessionStorageMock.getItem(storeName)).toBeNull();
   });
 
   it('should restore previously persisted state from localStorage', () => {
     const storeName = getUniqueStoreName('local-store');
-    localStorageMock.setItem(storeName, JSON.stringify({ state: { count: 7 }, version: 0 }));
+    localStorageMock.setItem(`user-1:${storeName}`, JSON.stringify({ state: { count: 7 }, version: 0 }));
 
     const store = createGlobalStore(storeName, { count: 0 }, 'localStorage');
 
@@ -604,6 +606,54 @@ describe('storage types', () => {
     const store = getGlobalStore(storeName, { count: 0 }, 'localStorage');
     store.setState({ count: 4 });
 
-    expect(JSON.parse(localStorageMock.getItem(storeName) ?? '{}').state).toEqual({ count: 4 });
+    expect(JSON.parse(localStorageMock.getItem(`user-1:${storeName}`) ?? '{}').state).toEqual({ count: 4 });
+  });
+
+  it('should neither read nor write localStorage while no user scope is set', () => {
+    const storeName = getUniqueStoreName('local-store');
+    setLocalStorageScope(null);
+    localStorageMock.setItem(storeName, JSON.stringify({ state: { count: 7 }, version: 0 }));
+
+    const store = createGlobalStore(storeName, { count: 0 }, 'localStorage');
+    store.setState({ count: 5 });
+
+    expect(store.getState().count).toBe(5);
+    expect(localStorageMock.length).toBe(1);
+  });
+
+  it('should load the saved state of the user whose scope is set', () => {
+    const storeName = getUniqueStoreName('local-store');
+    setLocalStorageScope(null);
+    const store = createGlobalStore(storeName, { count: 0 }, 'localStorage');
+    localStorageMock.setItem(`user-2:${storeName}`, JSON.stringify({ state: { count: 7 }, version: 0 }));
+
+    setLocalStorageScope('user-2');
+
+    expect(store.getState().count).toBe(7);
+  });
+
+  it('should reset the store when the user signs out but keep their saved state', () => {
+    const storeName = getUniqueStoreName('local-store');
+    const store = createGlobalStore(storeName, { count: 0 }, 'localStorage');
+    store.setState({ count: 5 });
+
+    setLocalStorageScope(null);
+
+    expect(store.getState().count).toBe(0);
+    expect(JSON.parse(localStorageMock.getItem(`user-1:${storeName}`) ?? '{}').state).toEqual({ count: 5 });
+  });
+
+  it("should not carry one user's state over to the next user", () => {
+    const storeName = getUniqueStoreName('local-store');
+    const store = createGlobalStore(storeName, { count: 0 }, 'localStorage');
+    store.setState({ count: 5 });
+    localStorageMock.setItem(`user-3:${storeName}`, JSON.stringify({ state: { count: 9 }, version: 0 }));
+
+    setLocalStorageScope('user-2');
+    expect(store.getState().count).toBe(0);
+
+    setLocalStorageScope('user-3');
+    expect(store.getState().count).toBe(9);
+    expect(localStorageMock.getItem(`user-2:${storeName}`)).toBeNull();
   });
 });
