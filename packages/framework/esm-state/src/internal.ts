@@ -1,0 +1,1 @@
+export { setLocalStorageScope } from './state';
