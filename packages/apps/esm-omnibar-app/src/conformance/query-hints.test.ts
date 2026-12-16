@@ -11,6 +11,11 @@ describe('looksLikeIdentifier', () => {
     ['a short all-digit query', '12'],
     ['an id inside a question', 'what is 100GEJ'],
     ['six digits inside other words', 'find patient 123456'],
+    ['a Luhn check-digit id', '12345-6'],
+    ['a Luhn check-digit id with a trailing question mark', '12345-6?'],
+    ['a short hyphenated id on its own', '1234-5'],
+    ['a hyphenated id inside other words', 'find patient 1234567-8'],
+    ['digits in several hyphenated groups', '12-345-678'],
   ])('is true for %s: %j', (_, query) => {
     expect(looksLikeIdentifier(query)).toBe(true);
   });
@@ -23,6 +28,15 @@ describe('looksLikeIdentifier', () => {
     ['a year in a question', 'what happened in 2024'],
     ['five digits in a question', 'show chart 12345'],
     ['a page', 'patient lists'],
+    ['an ISO date', '2024-05-01'],
+    ['a date in a question', 'bp on 01-05-2024'],
+    ['an ISO date in Arabic-Indic digits in a question', 'bp on ٢٠٢٤-٠٥-٠١'],
+    ['a date in Devanagari digits in a question', 'weight on १२-०५-२०२४'],
+    ['a year-month', '2024-05'],
+    ['a year-month in a question', 'what happened in 2024-05?'],
+    ['a month-year in a question', 'cd4 05-2024'],
+    ['a blood pressure', '120/80'],
+    ['a short hyphenated number in a question', 'show chart 1234-5'],
   ])('is false for %s: %j', (_, query) => {
     expect(looksLikeIdentifier(query)).toBe(false);
   });
@@ -61,6 +75,7 @@ describe('looksLikeQuestion', () => {
     ['uuid embedded in a question', 'who is 8673ee4f-e2ab-4077-ba55-4980f408773e', false],
     ['a digit inside a question', 'why is her hemoglobin 7', true],
     ['a year inside a question', 'what happened in 2024', true],
+    ['a year-month inside a question', 'what happened in 2024-05?', true],
     ['five digits inside a question', 'show chart 12345', true],
     ['six digits inside a question', 'find patient 123456', false],
     ['a long number inside a question', 'find patient 1234567', false],

@@ -3,7 +3,7 @@ name: 🔄 Push Translations to Transifex
 on:
   workflow_dispatch:
   push:
-    branches: [$default-branch]
+    branches: [main]
 
 jobs:
   push-translations:

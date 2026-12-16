@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { type AssignedExtension, translateFrom } from '@openmrs/esm-framework';
 import { type CommandConfig } from '../config-schema';
 import { isCommandId } from './command-id';
-import { speaksContractOf } from './omnibar.resource';
+import { declaresScope, speaksContractOf } from './omnibar.resource';
 import { type OmnibarProviderMeta, type OmnibarScope, type OmnibarViewMeta } from './types';
 
 /**
@@ -255,9 +255,15 @@ export function buildCommandTable(
     }
   };
 
+  // A provider the host never mounts, because it declares no scope the host knows, claims no aliases.
   for (const extension of extensions) {
     const meta: unknown = extension.meta;
-    const id = isProviderMeta(meta) && speaksContractOf(extension.name, meta) ? commandIdOf(meta.command) : undefined;
+    const id =
+      isProviderMeta(meta) &&
+      scopes.some((scope) => declaresScope(meta, scope)) &&
+      speaksContractOf(extension.name, meta)
+        ? commandIdOf(meta.command)
+        : undefined;
     if (id) {
       const providerMeta = meta as OmnibarProviderMeta;
       declare(
