@@ -1370,6 +1370,7 @@ describe('slash commands in the bar', () => {
       await user.keyboard('{Enter}');
       expect(landedOn()).toBe('/openmrs/spa/home/ward');
 
+      vi.mocked(navigate).mockClear();
       await user.clear(field);
       await user.type(field, 'ward');
       await user.click(await screen.findByRole('option', { name: 'Ward' }));
