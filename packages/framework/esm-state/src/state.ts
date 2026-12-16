@@ -1,7 +1,7 @@
 /** @module @category Store */
 import type {} from '@openmrs/esm-globals';
 import { shallowEqual } from '@openmrs/esm-utils';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware';
 import type { StoreApi } from 'zustand/vanilla';
 import { createStore } from 'zustand/vanilla';
 import { isTestEnvironment } from './utils';
@@ -49,13 +49,74 @@ globalThis.setTimeout?.(() => {
 
 type StorageType = 'none' | 'sessionStorage' | 'localStorage';
 
+let localStorageScope: string | null = null;
+const localStorageStores = new Map<
+  string,
+  { store: StoreApi<unknown>; initialState: unknown; rehydrate: () => Promise<void> | void }
+>();
+
+/**
+ * localStorage outlives the tab and the session, and OpenMRS is mostly used on shared workstations,
+ * so every entry is keyed by the signed-in user's scope and nothing is read or written without one.
+ * The `Storage` is passed in from the `createJSONStorage` callback, so a browser that blocks storage
+ * access throws there and Zustand falls back to an in-memory store instead of failing later.
+ */
+function scopeToUser(storage: Storage): StateStorage {
+  const key = (name: string) => `${localStorageScope}:${name}`;
+  return {
+    getItem: (name) => (localStorageScope === null ? null : storage.getItem(key(name))),
+    setItem: (name, value) => {
+      if (localStorageScope !== null) {
+        storage.setItem(key(name), value);
+      }
+    },
+    removeItem: (name) => {
+      if (localStorageScope !== null) {
+        storage.removeItem(key(name));
+      }
+    },
+  };
+}
+
+/**
+ * Sets the scope, normally the signed-in user's UUID, under which `'localStorage'` stores keep their
+ * state. Every such store is reset to its initial state and, when a scope is given, reloaded from
+ * that scope's saved state. Pass `null` when there is no signed-in user.
+ *
+ * @internal
+ */
+export function setLocalStorageScope(scope: string | null) {
+  if (scope === localStorageScope) {
+    return;
+  }
+  localStorageScope = scope;
+  for (const { store, initialState } of localStorageStores.values()) {
+    replaceWithoutPersisting(store, initialState);
+  }
+  if (scope !== null) {
+    for (const { rehydrate } of localStorageStores.values()) {
+      void rehydrate();
+    }
+  }
+}
+
+/** Replaces a store's state without writing it to localStorage, so the user's saved state stays there for rehydration. */
+function replaceWithoutPersisting(store: StoreApi<unknown>, state: unknown) {
+  const scope = localStorageScope;
+  localStorageScope = null;
+  store.setState(state, true);
+  localStorageScope = scope;
+}
+
 /**
  * Creates a Zustand store.
  *
  * @param name A name by which the store can be looked up later.
  *    Must be unique across the entire application.
  * @param storageType The type of storage to use for persisting the store's state: 'none', 'sessionStorage' or
- *    'localStorage'. Defaults to 'none'.
+ *    'localStorage'. Defaults to 'none'. A 'localStorage' store is kept per signed-in user: it stays at its
+ *    initial state until the session is known, is loaded from that user's saved state, and is reset when
+ *    the user signs out. Persist only lightweight preferences in it, never patient data.
  * @param initialState An object which will be the initial state of the store.
  * @returns The newly created store.
  */
@@ -68,7 +129,16 @@ export function createGlobalStore<T>(name: string, initialState: T, storageType:
         console.error(`Attempted to override the existing store ${name}. Make sure that stores are only created once.`);
       }
     } else {
-      available.value.setState(initialState, true);
+      const persisted = localStorageStores.get(name);
+      if (persisted) {
+        persisted.initialState = initialState;
+        replaceWithoutPersisting(available.value, initialState);
+        if (localStorageScope !== null) {
+          void persisted.rehydrate();
+        }
+      } else {
+        available.value.setState(initialState, true);
+      }
     }
 
     available.active = true;
@@ -119,6 +189,7 @@ export function registerGlobalStore<T>(name: string, store: StoreApi<T>): StoreA
       }
     } else {
       available.value = store;
+      localStorageStores.delete(name);
     }
 
     available.active = true;
@@ -140,7 +211,8 @@ export function registerGlobalStore<T>(name: string, store: StoreApi<T>): StoreA
  * @param name The name of the store to look up.
  * @param fallbackState The initial value of the new store if no store named `name` exists.
  * @param fallbackStorageType The type of storage to use for the new store if no store named `name` exists:
- *    'none', 'sessionStorage' or 'localStorage'. Defaults to 'none'.
+ *    'none', 'sessionStorage' or 'localStorage'. Defaults to 'none'. See {@link createGlobalStore} for how a
+ *    'localStorage' store is kept per signed-in user.
  * @returns The found or newly created store.
  */
 export function getGlobalStore<T>(
@@ -205,12 +277,25 @@ export function subscribeTo<T, U>(...args: SubscribeToArgs<T, U>): () => void {
  * @internal
  */
 function createStoreHelper<T>(name: string, initialState: T, storageType: StorageType) {
-  let store: StoreApi<T>;
-  if (storageType === 'sessionStorage' || storageType === 'localStorage') {
-    const storage = storageType === 'sessionStorage' ? sessionStorage : localStorage;
-    store = createStore<T>()(persist(() => initialState, { name, storage: createJSONStorage(() => storage) }));
-  } else {
-    store = createStore<T>()(() => initialState);
+  if (storageType === 'sessionStorage') {
+    return createStore<T>()(persist(() => initialState, { name, storage: createJSONStorage(() => sessionStorage) }));
   }
-  return store;
+  if (storageType === 'localStorage') {
+    const store = createStore<T>()(
+      persist(() => initialState, {
+        name,
+        storage: createJSONStorage(() => scopeToUser(localStorage)),
+        skipHydration: true,
+      }),
+    );
+    // Zustand leaves `persist` off the store when the storage is unavailable; the store is then in-memory only.
+    const persistApi: typeof store.persist | undefined = store.persist;
+    const rehydrate = () => persistApi?.rehydrate();
+    localStorageStores.set(name, { store, initialState, rehydrate });
+    if (localStorageScope !== null) {
+      void rehydrate();
+    }
+    return store;
+  }
+  return createStore<T>()(() => initialState);
 }
