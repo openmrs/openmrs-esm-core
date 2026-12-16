@@ -261,6 +261,23 @@ describe('a provider from another app, built only on the copied contract folder'
     expect(warn.mock.calls[0].join(' ')).not.toContain('hiv');
     warn.mockRestore();
   });
+
+  it.each([
+    ['an object, on a newer contract', { global: true }, OMNIBAR_CONTRACT_VERSION + 1],
+    ['true, on this contract', true, 1],
+  ])('is not mounted, and the bar keeps working, when its scopes is %s', async (_, scopes, contract) => {
+    const user = userEvent.setup();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const search = vi.fn(async (_query: string): Promise<Array<SavedList>> => [{ uuid: 'list', name: 'A list' }]);
+    register([externalApp(search, { scopes, contract } as unknown as Partial<OmnibarProviderMeta>)]);
+    renderOmnibar();
+
+    await user.type(screen.getByRole('combobox'), 'hiv');
+
+    expect(screen.getByRole('combobox')).toHaveValue('hiv');
+    expect(search).not.toHaveBeenCalled();
+    expect(options()).toEqual([]);
+  });
 });
 
 describe('a Query results view from another app, built only on the copied contract folder', () => {
@@ -334,6 +351,13 @@ describe('a Query results view from another app, built only on the copied contra
     const search = vi.fn(async () => []);
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     registerView(savedListsView(search), { contract: OMNIBAR_CONTRACT_VERSION + 1 });
+    render(<QueryResultsPage patientUuid={humprey} />);
+    expect(search).not.toHaveBeenCalled();
+  });
+
+  it('is not mounted, and the page still renders, when its scopes is not a list', () => {
+    const search = vi.fn(async () => []);
+    registerView(savedListsView(search), { scopes: { patient: true } });
     render(<QueryResultsPage patientUuid={humprey} />);
     expect(search).not.toHaveBeenCalled();
   });

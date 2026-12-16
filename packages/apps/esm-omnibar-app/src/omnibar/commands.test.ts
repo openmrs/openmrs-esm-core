@@ -158,6 +158,28 @@ describe('the slash-command alias table', () => {
     expect(console.warn).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['isn’t a list', { global: true }],
+    ['names no scope the host knows', ['everywhere']],
+  ])('ignores a provider whose scopes %s, so it can’t take an alias from a later one', (_, scopes) => {
+    const table = buildCommandTable(
+      [
+        provider('broken', {
+          scopes,
+          command: { id: 'notes', aliases: ['renew'] },
+        } as unknown as Partial<OmnibarProviderMeta>),
+        provider('meds', { command: { id: 'renew', aliases: ['renew'] } }),
+      ],
+      [],
+      'en',
+      noTranslations,
+    );
+
+    expect(table.resolve('renew')?.id).toBe('renew');
+    expect(table.byId.has('notes')).toBe(false);
+    expect(getOmnibarCommandConflicts()).toEqual([]);
+  });
+
   it('lets an alias set in config win over the same alias from another command’s provider', () => {
     const table = buildCommandTable(
       [

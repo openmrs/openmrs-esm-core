@@ -41,6 +41,7 @@ import {
   executeTarget,
   getProviderOrder,
   type ProviderInfo,
+  targetNamesOtherPatient,
   useResultCollector,
 } from './omnibar.resource';
 import { OMNIBAR_QUERY_RESULTS_SLOT, type OmnibarViewMeta, withProviderBoundary } from '../omnibar-contract';
@@ -151,6 +152,17 @@ describe('useResultCollector', () => {
 
     rerender({ query: 'cd4 count' });
     expect(result.current.selectable).toHaveLength(0);
+  });
+
+  it('neither lists nor offers the results of an idle report, which the bar does not draw', () => {
+    const { result } = renderHook(() => useResultCollector('cd4', providers));
+
+    act(() => result.current.getReporter('patients')({ ...ready('cd4', 'Patients', ['hidden']), status: 'idle' }));
+    expect(result.current.listGroups).toHaveLength(0);
+    expect(result.current.selectable).toHaveLength(0);
+
+    act(() => result.current.getReporter('patients')(ready('cd4', 'Patients', ['shown'])));
+    expect(result.current.selectable.map((r) => r.id)).toEqual(['shown']);
   });
 
   it('drops a report from a mount that was there before the chart changed', () => {
@@ -339,6 +351,25 @@ describe('scope and ordering', () => {
     expect(getProviderOrder({ order: 10, patientScopeOrder: 30 }, 'global')).toBe(10);
     expect(getProviderOrder({ order: 10, patientScopeOrder: 30 }, 'patient')).toBe(30);
     expect(getProviderOrder(undefined, 'patient')).toBe(100);
+  });
+});
+
+describe('targetNamesOtherPatient', () => {
+  const chartPatient = '4d6c2b1a-0000-4000-8000-000000000001';
+  const otherPatient = '9e8d7c6b-0000-4000-8000-000000000002';
+
+  it('reads the patient a link names in its path', () => {
+    expect(
+      targetNamesOtherPatient({ type: 'navigate', to: `/openmrs/spa/patient/${chartPatient}/chart` }, chartPatient),
+    ).toBe(false);
+    expect(
+      targetNamesOtherPatient({ type: 'navigate', to: `/openmrs/spa/patient/${otherPatient}/chart` }, chartPatient),
+    ).toBe(true);
+  });
+
+  it('counts a link navigate() would read as another path, such as one with the origin inside it, as another patient', () => {
+    const to = `/openmrs/spa/patient${window.location.origin}/${otherPatient}/chart`;
+    expect(targetNamesOtherPatient({ type: 'navigate', to }, chartPatient)).toBe(true);
   });
 });
 
@@ -2145,6 +2176,25 @@ describe('Omnibar with providers mounted through the slot', () => {
       expect(landedOn()).toBe(`/openmrs/spa/patient/${jane.uuid}/chart/`);
     });
 
+    it('opens the patient for a Luhn check-digit ID on Enter, not Query results', async () => {
+      const user = userEvent.setup();
+      const conceptsArrive = openChart([]);
+      const luhnJane = { ...jane, identifiers: [{ ...jane.identifiers[0], identifier: '12345-6' }] };
+      const chartFetch = mockOpenmrsFetch.getMockImplementation();
+      mockOpenmrsFetch.mockImplementation((url: string) =>
+        url.includes('/patient?')
+          ? Promise.resolve({ data: { results: [luhnJane] } } as FetchResponse)
+          : chartFetch(url),
+      );
+
+      await user.type(screen.getByRole('combobox', { name: /search this chart/i }), '12345-6');
+      const otherPatients = await screen.findByRole('group', { name: 'Other patients' });
+      await conceptsArrive();
+      expect(within(otherPatients).getByRole('option', { name: /jane doe/i })).toHaveAttribute('aria-selected', 'true');
+      await user.keyboard('{Enter}');
+      expect(landedOn()).toBe(`/openmrs/spa/patient/${jane.uuid}/chart/`);
+    });
+
     it('forgets the highlight when the field is cleared with its clear button', async () => {
       const user = userEvent.setup();
       window.history.pushState({}, '', `/openmrs/spa/patient/${chartPatient}/chart/Patient%20Summary`);
@@ -2339,6 +2389,7 @@ describe('Omnibar with providers mounted through the slot', () => {
       expect(lastn).toHaveLength(1);
       expect(lastn[0].searchParams.get('subject')).toBe(`Patient/${chartPatient}`);
       expect(lastn[0].searchParams.get('code').split(',')).toEqual(vitalSigns.map(({ uuid }) => uuid));
+      expect(lastn[0].searchParams.get('_count')).toBe('100');
     });
 
     it('searches the concept dictionary for an ID as before, and still lists the patient it matches', async () => {
@@ -2448,6 +2499,11 @@ describe('Omnibar with providers mounted through the slot', () => {
                 entry: [{ resource: { code: { coding: [{ code: 'cd4-uuid' }] }, valueQuantity: { value: 350 } } }],
               },
             } as FetchResponse);
+          }
+          // Opening a patient records the visit. Saves run one at a time across the file, so one that
+          // never finished would hold up every later test's.
+          if (url.includes('/user/')) {
+            return Promise.resolve({ data: { userProperties: {} } } as FetchResponse);
           }
           return new Promise(() => {});
         });
@@ -3130,6 +3186,30 @@ describe('Omnibar with providers mounted through the slot', () => {
           defaultLocale: 'en',
         }),
       );
+    });
+
+    it('records a pick made before the recents have loaded', async () => {
+      const user = userEvent.setup();
+      const server = serveUserResource({ patientsVisited: jane.uuid });
+      const serve = mockOpenmrsFetch.getMockImplementation();
+      let recentsLoad: () => void;
+      const recentsLoaded = new Promise<void>((resolve) => (recentsLoad = resolve));
+      let reads = 0;
+      mockOpenmrsFetch.mockImplementation(async (url: string, init?: FetchConfig) => {
+        // The first read is the recents, which stay loading until the test lets them through.
+        if (url.includes('/user/user-uuid') && init?.method !== 'POST' && reads++ === 0) {
+          await recentsLoaded;
+        }
+        return serve(url, init);
+      });
+      mountProviders([{ name: 'omnibar-patient-search-provider', meta: recordLane, component: PatientSearchProvider }]);
+      renderWithFreshCache(<Omnibar />);
+      await user.click(screen.getByRole('combobox'));
+
+      act(() => choosePatient(firstUuid));
+
+      await waitFor(() => expect(server.userProperties).toEqual({ patientsVisited: `${firstUuid},${jane.uuid}` }));
+      recentsLoad();
     });
 
     it('keeps saving visits after one save fails', async () => {
