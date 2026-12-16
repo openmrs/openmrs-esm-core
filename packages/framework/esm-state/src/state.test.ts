@@ -656,4 +656,42 @@ describe('storage types', () => {
     expect(store.getState().count).toBe(9);
     expect(localStorageMock.getItem(`user-2:${storeName}`)).toBeNull();
   });
+
+  describe('when the browser blocks storage access', () => {
+    const block = (storageName: 'sessionStorage' | 'localStorage') =>
+      Object.defineProperty(globalThis, storageName, {
+        configurable: true,
+        get() {
+          throw new DOMException('Access is denied for this document.', 'SecurityError');
+        },
+      });
+
+    beforeEach(() => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('should still create a working sessionStorage store', () => {
+      block('sessionStorage');
+
+      const store = createGlobalStore(getUniqueStoreName('blocked-session'), { count: 0 }, 'sessionStorage');
+      store.setState({ count: 2 });
+
+      expect(store.getState().count).toBe(2);
+    });
+
+    it('should still create a working localStorage store and survive a scope change', () => {
+      block('localStorage');
+
+      const store = createGlobalStore(getUniqueStoreName('blocked-local'), { count: 0 }, 'localStorage');
+      store.setState({ count: 3 });
+      expect(store.getState().count).toBe(3);
+
+      setLocalStorageScope('user-2');
+      expect(store.getState().count).toBe(0);
+    });
+  });
 });
