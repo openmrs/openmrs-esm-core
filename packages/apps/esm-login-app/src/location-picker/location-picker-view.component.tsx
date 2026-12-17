@@ -94,7 +94,8 @@ const LocationPickerView: React.FC<LocationPickerProps> = ({ hideWelcomeMessage,
 
   const activeLocation =
     selectedLocation === undefined ? rememberedLocation?.resource.id : (selectedLocation ?? undefined);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submissionStatus, setSubmissionStatus] = useState<'idle' | 'submitting' | 'failed'>('idle');
+  const isSubmitting = submissionStatus === 'submitting';
 
   const { state } = useLocation() as unknown as Omit<Location, 'state'> & {
     state: LoginReferrer;
@@ -102,7 +103,7 @@ const LocationPickerView: React.FC<LocationPickerProps> = ({ hideWelcomeMessage,
 
   const changeLocation = useCallback(
     (locationUuid: string, saveUserPreference: boolean, lastLoginLocationKey?: string) => {
-      setIsSubmitting(true);
+      setSubmissionStatus('submitting');
 
       const referrer = state?.referrer;
       const returnToUrl = searchParams.get('returnToUrl');
@@ -131,40 +132,36 @@ const LocationPickerView: React.FC<LocationPickerProps> = ({ hideWelcomeMessage,
             navigate({ to: config.links.loginSuccess });
           }
         },
-        () => {
-          if (lastLoginLocationKey) {
-            setIsSubmitting(false);
-          }
-        },
+        () => setSubmissionStatus('failed'),
       );
     },
     [state?.referrer, config.links.loginSuccess, updateDefaultLocation, searchParams, user?.uuid],
   );
 
-  // Handle cases where the location picker is disabled or there is only one location.
-  // Skipped in the update flow so the "Change location" link always shows the picker.
+  // After a failed automatic selection, leave the location selected for a manual retry.
   useEffect(() => {
-    if (isLoadingLocationCount || isUpdateFlow) return;
-
-    if (locationCount === 1 || (!chooseLocation.enabled && locationCount > 0)) {
-      if (firstLocation?.resource?.id) {
-        changeLocation(firstLocation.resource.id, true);
-      } else {
-        console.error('Expected location data is missing', { firstLocation, locationCount });
-      }
-    }
-  }, [locationCount, isLoadingLocationCount, isUpdateFlow]);
-
-  // Handle cases where the login location is present in the userProperties.
-  useEffect(() => {
-    if (isUpdateFlow) {
+    if (isUpdateFlow || isLoadingLocationCount || submissionStatus !== 'idle') {
       return;
     }
-    if (defaultLocation && !isSubmitting) {
-      setSelectedLocation(defaultLocation);
-      changeLocation(defaultLocation, true);
+
+    const selectFirst = locationCount === 1 || (!chooseLocation.enabled && locationCount > 0);
+    const locationUuid = selectFirst ? firstLocation?.resource?.id : defaultLocation;
+    if (locationUuid) {
+      setSelectedLocation(locationUuid);
+      changeLocation(locationUuid, true);
+    } else if (selectFirst) {
+      console.error('Expected location data is missing', { firstLocation, locationCount });
     }
-  }, [changeLocation, isSubmitting, defaultLocation, isUpdateFlow]);
+  }, [
+    changeLocation,
+    chooseLocation.enabled,
+    defaultLocation,
+    firstLocation,
+    isLoadingLocationCount,
+    isUpdateFlow,
+    locationCount,
+    submissionStatus,
+  ]);
 
   const handleSubmit = useCallback(
     (evt: React.FormEvent<HTMLFormElement>) => {

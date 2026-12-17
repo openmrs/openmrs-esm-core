@@ -34,10 +34,10 @@ const installation = '/openmrs';
 const key = () => getLastLoginLocationKey(account.uuid);
 const locationLookup = expect.stringContaining('_id=');
 
-function renderLoginPicker() {
+function renderLoginPicker(route = '/') {
   return render(
     <SWRConfig value={{ provider: () => new Map() }}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[route]}>
         <LocationPickerView />
       </MemoryRouter>
     </SWRConfig>,
@@ -144,16 +144,67 @@ describe('last login location', () => {
     expect(window.localStorage.getItem(key())).toBe(first.resource.id);
   });
 
-  it('keeps the previous hint if the session update rejects', async () => {
+  it.each([
+    { scenario: 'with Remember unchecked' },
+    { scenario: 'with Remember checked', remember: true },
+    { scenario: 'when changing locations', route: '/?update=true' },
+    { scenario: 'without a user storage key', currentSession: { ...session, user: undefined } },
+  ])('allows a manual retry after rejection $scenario', async ({ remember, route, currentSession = session }) => {
     window.localStorage.setItem(key(), first.resource.id);
+    vi.mocked(useSession).mockReturnValue(currentSession);
+    mockSetLocation.mockRejectedValueOnce(new Error('Session update failed'));
+    const user = userEvent.setup();
+    renderLoginPicker(route);
+    await user.click(screen.getByRole('radio', { name: last.resource.name }));
+    if (remember) {
+      await user.click(screen.getByRole('checkbox', { name: /remember my location/i }));
+    }
+    await user.click(confirm());
+
+    await waitFor(() => expect(confirm()).toBeEnabled());
+    expect(mockSetLocation).toHaveBeenCalledTimes(1);
+    expect(window.localStorage.getItem(key())).toBe(first.resource.id);
+    expect(navigate).not.toHaveBeenCalled();
+
+    await user.click(confirm());
+    expect(mockSetLocation).toHaveBeenCalledTimes(2);
+    expect(navigate).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    { source: 'a saved default', defaultLocation: last.resource.id, locations: bundle(first, last), enabled: true },
+    { source: 'a single location', locations: bundle(last), enabled: true },
+    { source: 'a disabled picker', locations: bundle(last, first), enabled: false },
+  ])('waits for a manual retry after rejection of $source', async ({ defaultLocation, locations, enabled }) => {
+    vi.mocked(useSession).mockReturnValue({ ...session, user: { ...account, userProperties: { defaultLocation } } });
+    vi.mocked(useConfig).mockReturnValue({ ...mockConfig, chooseLocation: { ...mockConfig.chooseLocation, enabled } });
+    mockFetch.mockImplementation(async (url) => (url.includes('_id=') ? bundle(last) : locations));
     mockSetLocation.mockRejectedValueOnce(new Error('Session update failed'));
     const user = userEvent.setup();
     renderLoginPicker();
-    await user.click(screen.getByRole('radio', { name: last.resource.name }));
-    await user.click(confirm());
+
+    await waitFor(() => expect(mockSetLocation).toHaveBeenCalled());
     await waitFor(() => expect(confirm()).toBeEnabled());
-    expect(window.localStorage.getItem(key())).toBe(first.resource.id);
+    expect(mockSetLocation).toHaveBeenCalledExactlyOnceWith(last.resource.id, expect.anything());
+    expect(screen.getByRole('radio', { name: last.resource.name })).toBeChecked();
     expect(navigate).not.toHaveBeenCalled();
+
+    await user.click(confirm());
+    expect(mockSetLocation).toHaveBeenCalledTimes(2);
+    expect(mockSetLocation).toHaveBeenLastCalledWith(last.resource.id, expect.anything());
+    expect(navigate).toHaveBeenCalledOnce();
+  });
+
+  it('submits only once when the saved default is the only location', async () => {
+    vi.mocked(useSession).mockReturnValue({
+      ...session,
+      user: { ...account, userProperties: { defaultLocation: last.resource.id } },
+    });
+    mockFetch.mockResolvedValue(bundle(last));
+    renderLoginPicker();
+
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: mockConfig.links.loginSuccess }));
+    expect(mockSetLocation).toHaveBeenCalledExactlyOnceWith(last.resource.id, expect.anything());
   });
 
   it('continues login when writing browser storage fails', async () => {
