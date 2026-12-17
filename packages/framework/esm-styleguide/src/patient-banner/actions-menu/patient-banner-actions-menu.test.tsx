@@ -23,13 +23,13 @@ describe('PatientBannerActionsMenu', () => {
       <PatientBannerActionsMenu patient={mockPatient} patientUuid="test-uuid" actionsSlotName="patient-actions-slot" />,
     );
 
-    // The button should have the aria-label we added
-    const actionsButton = screen.getByRole('button', { name: /patient actions/i });
+    // The button should have the aria-label we added (using the valid 'actions' key)
+    const actionsButton = screen.getByRole('button', { name: /actions/i });
 
-    // Use standard Vitest matchers (no jest-dom required)
+    // Use standard Vitest matchers
     expect(actionsButton).toBeInTheDocument();
     expect(actionsButton).toHaveAttribute('aria-haspopup', 'true');
     expect(actionsButton).toHaveAttribute('aria-expanded', 'false');
-    expect(actionsButton).toHaveAttribute('aria-label', 'Patient actions');
+    expect(actionsButton).toHaveAttribute('aria-label', 'Actions');
   });
 });
