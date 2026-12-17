@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { sameOriginPhotoUrl } from './patient-photo';
+import { sameOriginPhotoUrl } from './photo-url';
 
 const origin = window.location.origin;
 const obsUuid = '1c5e4b1e-2b0e-4f4e-9d1a-3f6a7b8c9d0e';
