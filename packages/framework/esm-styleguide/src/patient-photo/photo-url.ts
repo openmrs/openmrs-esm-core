@@ -4,8 +4,10 @@ import { restBaseUrl } from '@openmrs/esm-api';
 type PageLocation = Pick<URL, 'origin' | 'protocol' | 'hostname' | 'port'>;
 
 // The path the server writes for a complex obs value: <openmrsBase>/ws/rest/v1/obs/<uuid>/value.
-function isPhotoValuePath(pathname: string): boolean {
-  const obsPath = `${window.openmrsBase.replace(/\/+$/, '')}${restBaseUrl}/obs/`;
+function isPhotoValuePath(pathname: string, page: PageLocation): boolean {
+  // openmrsBase may be a path or a full URL, so only its path is compared. The origin is checked separately.
+  const basePath = new URL(window.openmrsBase, page.origin).pathname.replace(/\/+$/, '');
+  const obsPath = `${basePath}${restBaseUrl}/obs/`;
   return (
     pathname.startsWith(obsPath) &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/value$/i.test(pathname.slice(obsPath.length))
@@ -45,5 +47,5 @@ export function sameOriginPhotoUrl(link: string | undefined, page: PageLocation 
   } catch {
     return null;
   }
-  return isThisServer(url, page) && isPhotoValuePath(url.pathname) ? `${page.origin}${url.pathname}` : null;
+  return isThisServer(url, page) && isPhotoValuePath(url.pathname, page) ? `${page.origin}${url.pathname}` : null;
 }

@@ -3,6 +3,7 @@ import useSWR from 'swr';
 import { openmrsFetch, restBaseUrl } from '@openmrs/esm-api';
 import { useConfig } from '@openmrs/esm-react-utils';
 import { type StyleguideConfigObject } from '../config-schema';
+import { sameOriginPhotoUrl } from './photo-url';
 
 export interface UsePatientPhotoResult {
   data: { dateTime: string; imageSrc: string } | null;
@@ -40,13 +41,17 @@ export function usePatientPhoto(patientUuid: string): UsePatientPhotoResult {
 
   const item = data?.data?.results[0];
 
+  // Checked here so that every user of this hook gets a link that is safe to load.
+  const imageSrc = sameOriginPhotoUrl(item?.value?.links?.uri);
+
   return {
-    data: item
-      ? {
-          dateTime: item?.obsDatetime,
-          imageSrc: item?.value?.links?.uri,
-        }
-      : null,
+    data:
+      item && imageSrc
+        ? {
+            dateTime: item.obsDatetime,
+            imageSrc,
+          }
+        : null,
     error: error,
     isLoading,
   };

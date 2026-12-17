@@ -72,6 +72,18 @@ describe('sameOriginPhotoUrl', () => {
     });
   });
 
+  describe('when openmrsBase is a full URL', () => {
+    const openmrsBase = window.openmrsBase;
+    afterEach(() => {
+      window.openmrsBase = openmrsBase;
+    });
+
+    it('matches the value path on this origin', () => {
+      window.openmrsBase = `${origin}/openmrs`;
+      expect(sameOriginPhotoUrl(`${origin}${valuePath}`)).toBe(`${origin}${valuePath}`);
+    });
+  });
+
   describe('behind a TLS proxy that does not pass the scheme on', () => {
     const page = new URL('https://emr.example/openmrs/spa/home');
 
