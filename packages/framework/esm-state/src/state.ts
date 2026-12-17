@@ -57,12 +57,12 @@ const localStorageStores = new Map<
 
 /**
  * localStorage outlives the tab and the session, and OpenMRS is mostly used on shared workstations,
- * so every entry is keyed by the signed-in user's scope and nothing is read or written without one.
+ * so every entry is keyed `openmrs:store:<name>:<scope>` by the signed-in user's scope and nothing is read or written without one.
  * The `Storage` is passed in from the `createJSONStorage` callback, so a browser that blocks storage
  * access throws there and Zustand falls back to an in-memory store instead of failing later.
  */
 function scopeToUser(storage: Storage): StateStorage {
-  const key = (name: string) => `${localStorageScope}:${name}`;
+  const key = (name: string) => `openmrs:store:${name}:${localStorageScope}`;
   return {
     getItem: (name) => (localStorageScope === null ? null : storage.getItem(key(name))),
     setItem: (name, value) => {
