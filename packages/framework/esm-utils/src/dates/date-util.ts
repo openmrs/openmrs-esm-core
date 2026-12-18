@@ -288,7 +288,7 @@ export function formatPartialDate(dateString: string, options: Partial<FormatDat
     parsed = Object.assign({}, omit(parsed, 'day'), { date: parsed.day });
   }
 
-  const date = dayjs().set(parsed).toDate();
+  const date = dayjs().startOf('day').set(parsed).toDate();
 
   if (isNil(parsed.year)) {
     options.year = false;
