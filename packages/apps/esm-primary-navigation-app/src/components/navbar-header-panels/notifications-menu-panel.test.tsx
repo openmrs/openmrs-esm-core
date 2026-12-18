@@ -15,5 +15,6 @@ vi.mock('@openmrs/esm-framework', async (importOriginal) => {
 test('renders the notifications menu panel scaffold', () => {
   render(<NotificationsMenuPanel expanded />);
 
+  expect(screen.getByLabelText(/notifications panel/i)).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: /notifications/i })).toBeInTheDocument();
 });
