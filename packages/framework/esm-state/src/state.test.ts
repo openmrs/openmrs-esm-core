@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createStore } from 'zustand/vanilla';
-import { createGlobalStore, registerGlobalStore, getGlobalStore, subscribeTo } from './state';
+import { createGlobalStore, registerGlobalStore, getGlobalStore, subscribeTo, setLocalStorageScope } from './state';
 
 // Helper to generate unique store names for test isolation
 let storeCounter = 0;
@@ -526,6 +526,208 @@ describe('subscribeTo', () => {
       subscribeTo(store, handler);
 
       expect(handler).toHaveBeenCalledWith({ value: null });
+    });
+  });
+});
+
+describe('storage types', () => {
+  function createMemoryStorage(): Storage {
+    const entries = new Map<string, string>();
+    return {
+      get length() {
+        return entries.size;
+      },
+      key: (index: number) => [...entries.keys()][index] ?? null,
+      getItem: (key: string) => entries.get(key) ?? null,
+      setItem: (key: string, value: string) => void entries.set(key, String(value)),
+      removeItem: (key: string) => void entries.delete(key),
+      clear: () => entries.clear(),
+    };
+  }
+
+  let sessionStorageMock: Storage;
+  let localStorageMock: Storage;
+
+  beforeEach(() => {
+    sessionStorageMock = createMemoryStorage();
+    localStorageMock = createMemoryStorage();
+    vi.stubGlobal('sessionStorage', sessionStorageMock);
+    vi.stubGlobal('localStorage', localStorageMock);
+    setLocalStorageScope('user-1');
+  });
+
+  afterEach(() => {
+    setLocalStorageScope(null);
+    vi.unstubAllGlobals();
+  });
+
+  it('should not persist state when the storage type is none', () => {
+    const storeName = getUniqueStoreName('none-store');
+
+    const store = createGlobalStore(storeName, { count: 0 }, 'none');
+    store.setState({ count: 1 });
+
+    expect(sessionStorageMock.getItem(storeName)).toBeNull();
+    expect(localStorageMock.getItem(storeName)).toBeNull();
+  });
+
+  it('should persist state to sessionStorage when the storage type is sessionStorage', () => {
+    const storeName = getUniqueStoreName('session-store');
+
+    const store = createGlobalStore(storeName, { count: 0 }, 'sessionStorage');
+    store.setState({ count: 2 });
+
+    expect(JSON.parse(sessionStorageMock.getItem(storeName) ?? '{}').state).toEqual({ count: 2 });
+    expect(localStorageMock.getItem(storeName)).toBeNull();
+  });
+
+  it('should persist state to localStorage when the storage type is localStorage', () => {
+    const storeName = getUniqueStoreName('local-store');
+
+    const store = createGlobalStore(storeName, { count: 0 }, 'localStorage');
+    store.setState({ count: 3 });
+
+    expect(JSON.parse(localStorageMock.getItem(`openmrs:store:${storeName}:user-1`) ?? '{}').state).toEqual({ count: 3 });
+    expect(sessionStorageMock.getItem(storeName)).toBeNull();
+  });
+
+  it('should restore previously persisted state from localStorage', () => {
+    const storeName = getUniqueStoreName('local-store');
+    localStorageMock.setItem(`openmrs:store:${storeName}:user-1`, JSON.stringify({ state: { count: 7 }, version: 0 }));
+
+    const store = createGlobalStore(storeName, { count: 0 }, 'localStorage');
+
+    expect(store.getState().count).toBe(7);
+  });
+
+  it('should persist on-demand stores created by getGlobalStore with a localStorage fallback', () => {
+    const storeName = getUniqueStoreName('local-fallback-store');
+
+    const store = getGlobalStore(storeName, { count: 0 }, 'localStorage');
+    store.setState({ count: 4 });
+
+    expect(JSON.parse(localStorageMock.getItem(`openmrs:store:${storeName}:user-1`) ?? '{}').state).toEqual({ count: 4 });
+  });
+
+  it('should neither read nor write localStorage while no user scope is set', () => {
+    const storeName = getUniqueStoreName('local-store');
+    setLocalStorageScope(null);
+    localStorageMock.setItem(storeName, JSON.stringify({ state: { count: 7 }, version: 0 }));
+
+    const store = createGlobalStore(storeName, { count: 0 }, 'localStorage');
+    store.setState({ count: 5 });
+
+    expect(store.getState().count).toBe(5);
+    expect(localStorageMock.length).toBe(1);
+  });
+
+  it('should load the saved state of the user whose scope is set', () => {
+    const storeName = getUniqueStoreName('local-store');
+    setLocalStorageScope(null);
+    const store = createGlobalStore(storeName, { count: 0 }, 'localStorage');
+    localStorageMock.setItem(`openmrs:store:${storeName}:user-2`, JSON.stringify({ state: { count: 7 }, version: 0 }));
+
+    setLocalStorageScope('user-2');
+
+    expect(store.getState().count).toBe(7);
+  });
+
+  it('should reset the store when the user signs out but keep their saved state', () => {
+    const storeName = getUniqueStoreName('local-store');
+    const store = createGlobalStore(storeName, { count: 0 }, 'localStorage');
+    store.setState({ count: 5 });
+
+    setLocalStorageScope(null);
+
+    expect(store.getState().count).toBe(0);
+    expect(JSON.parse(localStorageMock.getItem(`openmrs:store:${storeName}:user-1`) ?? '{}').state).toEqual({ count: 5 });
+  });
+
+  it("should not carry one user's state over to the next user", () => {
+    const storeName = getUniqueStoreName('local-store');
+    const store = createGlobalStore(storeName, { count: 0 }, 'localStorage');
+    store.setState({ count: 5 });
+    localStorageMock.setItem(`openmrs:store:${storeName}:user-3`, JSON.stringify({ state: { count: 9 }, version: 0 }));
+
+    setLocalStorageScope('user-2');
+    expect(store.getState().count).toBe(0);
+
+    setLocalStorageScope('user-3');
+    expect(store.getState().count).toBe(9);
+    expect(localStorageMock.getItem(`openmrs:store:${storeName}:user-2`)).toBeNull();
+  });
+
+  describe('when the browser blocks storage access', () => {
+    const block = (storageName: 'sessionStorage' | 'localStorage') =>
+      Object.defineProperty(globalThis, storageName, {
+        configurable: true,
+        get() {
+          throw new DOMException('Access is denied for this document.', 'SecurityError');
+        },
+      });
+
+    beforeEach(() => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('should still create a working sessionStorage store', () => {
+      block('sessionStorage');
+
+      const store = createGlobalStore(getUniqueStoreName('blocked-session'), { count: 0 }, 'sessionStorage');
+      store.setState({ count: 2 });
+
+      expect(store.getState().count).toBe(2);
+    });
+
+    it('should still create a working localStorage store and survive a scope change', () => {
+      block('localStorage');
+
+      const store = createGlobalStore(getUniqueStoreName('blocked-local'), { count: 0 }, 'localStorage');
+      store.setState({ count: 3 });
+      expect(store.getState().count).toBe(3);
+
+      setLocalStorageScope('user-2');
+      expect(store.getState().count).toBe(0);
+    });
+  });
+
+  describe('when an inactive localStorage store is activated', () => {
+    it('should reset to the initial state given on activation, not the earlier fallback', () => {
+      const storeName = getUniqueStoreName('activated-store');
+      getGlobalStore(storeName, {}, 'localStorage');
+      const store = createGlobalStore<{ count: number }>(storeName, { count: 0 }, 'localStorage');
+      store.setState({ count: 5 });
+
+      setLocalStorageScope(null);
+
+      expect(store.getState()).toEqual({ count: 0 });
+    });
+
+    it('should keep the saved state of the user over the initial state given on activation', () => {
+      const storeName = getUniqueStoreName('activated-store');
+      localStorageMock.setItem(`openmrs:store:${storeName}:user-1`, JSON.stringify({ state: { count: 7 }, version: 0 }));
+      getGlobalStore(storeName, {}, 'localStorage');
+
+      const store = createGlobalStore(storeName, { count: 0, other: 1 }, 'localStorage');
+
+      expect(store.getState()).toEqual({ count: 7, other: 1 });
+    });
+
+    it('should leave a store registered over the inactive one alone on scope changes', () => {
+      const storeName = getUniqueStoreName('activated-store');
+      getGlobalStore(storeName, { count: 0 }, 'localStorage');
+      const store = registerGlobalStore(
+        storeName,
+        createStore(() => ({ count: 1 })),
+      );
+
+      setLocalStorageScope(null);
+
+      expect(store.getState()).toEqual({ count: 1 });
     });
   });
 });
