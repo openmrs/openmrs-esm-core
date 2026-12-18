@@ -37,13 +37,14 @@ describe('TotpEnrollment', () => {
     render(<TotpEnrollment close={mockClose} />);
 
     const user = userEvent.setup();
-    const input = await screen.findByRole('textbox', { name: /Enter 6-digit code from your app/i });
+    const inputs = await screen.findAllByRole('textbox', { name: /Digit/i });
 
     mockVerifyTotpEnrollment.mockResolvedValueOnce({ data: { isValidCode: true } } as unknown as Awaited<
       ReturnType<typeof verifyTotpEnrollment>
     >);
 
-    await user.type(input, '123456');
+    await user.click(inputs[0]);
+    await user.paste('123456');
 
     const enableButton = await screen.findByRole('button', { name: /Confirm and Enable authenticator app/i });
     await user.click(enableButton);
@@ -58,7 +59,7 @@ describe('TotpEnrollment', () => {
     render(<TotpEnrollment close={mockClose} />);
 
     const user = userEvent.setup();
-    const input = await screen.findByRole('textbox', { name: /Enter 6-digit code from your app/i });
+    const inputs = await screen.findAllByRole('textbox', { name: /Digit/i });
 
     mockVerifyTotpEnrollment.mockRejectedValueOnce(
       new OpenmrsFetchError(
@@ -69,7 +70,8 @@ describe('TotpEnrollment', () => {
       ),
     );
 
-    await user.type(input, '000000');
+    await user.click(inputs[0]);
+    await user.paste('000000');
 
     const enableButton = await screen.findByRole('button', { name: /Confirm and Enable authenticator app/i });
     await user.click(enableButton);
@@ -78,11 +80,11 @@ describe('TotpEnrollment', () => {
     expect(errorMessage).toBeInTheDocument();
   });
 
-  it('should clear old QR code and show error if regenerating a new QR code fails', async () => {
+  it('should clear old QR code, clear verification code, and show error if regenerating a new QR code fails', async () => {
     render(<TotpEnrollment close={mockClose} />);
 
     const user = userEvent.setup();
-    const input = await screen.findByRole('textbox', { name: /Enter 6-digit code from your app/i });
+    const inputs = await screen.findAllByRole('textbox', { name: /Digit/i });
 
     mockVerifyTotpEnrollment.mockRejectedValueOnce(
       new OpenmrsFetchError(
@@ -93,7 +95,8 @@ describe('TotpEnrollment', () => {
       ),
     );
 
-    await user.type(input, '000000');
+    await user.click(inputs[0]);
+    await user.paste('000000');
 
     const enableButton = await screen.findByRole('button', { name: /Confirm and Enable authenticator app/i });
     await user.click(enableButton);
@@ -104,6 +107,10 @@ describe('TotpEnrollment', () => {
 
     const errorNotification = await screen.findByText(/Failed to initiate TOTP enrollment. Please try again./i);
     expect(errorNotification).toBeInTheDocument();
+
+    inputs.forEach((input) => {
+      expect(input).toHaveValue('');
+    });
 
     const qrImage = screen.queryByAltText(/Scan the QR code/i);
     expect(qrImage).not.toBeInTheDocument();
