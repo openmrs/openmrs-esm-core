@@ -63,6 +63,7 @@ vi.mock('@openmrs/esm-framework/src/internal', () => {
     renderToasts: noop,
     renderWorkspaceWindowsAndMenu: noop,
     setupApiModule: noop,
+    setupFeatureFlags: noop,
     setupHistory: noop,
     setupImportMapOverrides: noop,
     setupModals: noop,

@@ -68,6 +68,7 @@
   "searching": "Searching",
   "searchPersonAttributeHelperText": "Person attribute type name",
   "searchTranslations": "Search translations by key or text",
+  "setBySiteConfiguration": "Set by site configuration",
   "showInTranslations": "Show in Translations",
   "sourceLanguageNotExportable": "English is the source language in Transifex; change it in the app’s en.json instead.",
   "stringValidationMessage": "Value must be a string",

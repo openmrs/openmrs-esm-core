@@ -1,5 +1,5 @@
 import { defineConfigSchema, Type, getConfigStore } from '@openmrs/esm-framework';
-import { registerModuleLoad, featureFlagsStore } from '@openmrs/esm-framework/src/internal';
+import { registerModuleLoad, featureFlagsStore, setFeatureFlag } from '@openmrs/esm-framework/src/internal';
 import { appName } from './ui';
 
 /**
@@ -22,17 +22,15 @@ export function setupCoreConfig() {
   getConfigStore(appName).subscribe(({ config }) => {
     const flagsToEnable = new Set((config?.['Enabled feature flags'] as Array<string>) || []);
     if (flagsToEnable.size) {
-      const newFlags = { ...featureFlagsStore.getState().flags };
+      const currentFlags = featureFlagsStore.getState().flags;
       for (const flag of flagsToEnable) {
         // validate the flag exists
-        if (!newFlags[flag]) {
+        if (!currentFlags[flag]) {
           console.error(`Feature flag "${flag}" does not exist. Please define the flag first.`);
         } else {
-          newFlags[flag] = { ...newFlags[flag], enabled: true };
+          setFeatureFlag(flag, true);
         }
       }
-
-      featureFlagsStore.setState({ flags: newFlags });
     }
   });
 }

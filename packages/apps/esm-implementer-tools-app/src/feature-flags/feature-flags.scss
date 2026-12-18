@@ -1,3 +1,4 @@
+@use '@carbon/layout';
 @use '@carbon/type';
 
 .container {
@@ -15,4 +16,15 @@
 
 .helper {
   @include type.type-style('helper-text-01');
+}
+
+.toggleCell {
+  display: flex;
+  align-items: center;
+  gap: layout.$spacing-04;
+  flex-wrap: wrap;
+}
+
+.siteConfigTag {
+  white-space: nowrap;
 }
