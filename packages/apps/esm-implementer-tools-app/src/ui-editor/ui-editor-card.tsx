@@ -313,8 +313,8 @@ export function UiEditorCard({
       </div>
       <p className={styles.hint}>
         {isPinned
-          ? t('uiEditorPinnedHint', 'Pinned · Alt+click to unpin, Esc to close')
-          : t('uiEditorHoverHint', 'Alt+click to pin')}
+          ? t('uiEditorPinnedHint', 'Pinned · Alt+click or Alt+Enter to unpin, Esc to close')
+          : t('uiEditorHoverHint', 'Alt+click or Alt+Enter to pin')}
       </p>
     </div>
   );

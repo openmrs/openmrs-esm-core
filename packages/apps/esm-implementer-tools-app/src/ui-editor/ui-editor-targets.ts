@@ -1,10 +1,10 @@
 import { type ExtensionRendering } from '@openmrs/esm-framework/src/internal';
 
 /** The attribute `ExtensionSlot` puts on its root element. */
-const slotNameAttribute = 'data-extension-slot-name';
+export const slotNameAttribute = 'data-extension-slot-name';
 /** The attribute the framework puts on the element an extension is rendered into. */
 const renderingIdAttribute = 'data-extension-rendering-id';
-const implementerToolsAttribute = 'data-openmrs-implementer-tools';
+export const implementerToolsAttribute = 'data-openmrs-implementer-tools';
 
 export interface SlotTarget {
   kind: 'slot';
