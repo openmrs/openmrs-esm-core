@@ -117,6 +117,39 @@ describe('LocationPicker', () => {
     });
   });
 
+  it('shows a preselected pinned location before its page loads and deduplicates it when that page arrives', () => {
+    const allLocations = mockLoginLocations.data.entry as Array<FHIRLocationResource>;
+    const pinnedLocation = allLocations.find(({ resource }) => resource.id === inpatientWardLocationUuid);
+    const firstPage = allLocations.filter(({ resource }) => resource.id !== inpatientWardLocationUuid);
+    const paging = {
+      isLoading: false,
+      totalResults: allLocations.length,
+      hasMore: true,
+      loadingNewData: false,
+      error: null,
+      setPage: vi.fn(),
+    };
+    mockUseLocations.mockReturnValue({ ...paging, locations: firstPage });
+
+    const picker = (
+      <LocationPicker
+        pinnedLocation={pinnedLocation}
+        selectedLocationUuid={inpatientWardLocationUuid}
+        onChange={vi.fn()}
+      />
+    );
+    const { rerender } = render(picker);
+
+    expect(screen.getAllByRole('radio')[0]).toHaveAccessibleName(/inpatient ward/i);
+    expect(screen.getByRole('radio', { name: /inpatient ward/i })).toBeChecked();
+
+    mockUseLocations.mockReturnValue({ ...paging, locations: allLocations, hasMore: false });
+    rerender(React.cloneElement(picker));
+
+    expect(screen.getAllByRole('radio', { name: /inpatient ward/i })).toHaveLength(1);
+    expect(screen.getByRole('radio', { name: /inpatient ward/i })).toBeChecked();
+  });
+
   it('should load the default location on top of the list', async () => {
     mockUseLocationByUuid.mockReturnValue({
       location: inpatientWardResponse.data.entry[0] as any,

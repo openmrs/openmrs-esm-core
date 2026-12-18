@@ -8,11 +8,14 @@ import {
   LocationPicker,
   navigate,
   setSessionLocation,
+  type Session,
+  type SessionStore,
   useConfig,
   useSession,
   WarningIcon,
 } from '@openmrs/esm-framework';
-import { useDefaultLocation, useLocationCount } from './location-picker.resource';
+import { useDefaultLocation, useLocationCount, useRememberedLoginLocation } from './location-picker.resource';
+import { getLastLoginLocationKey, readLastLoginLocation, saveLastLoginLocation } from './last-login-location';
 import type { ConfigSchema } from '../config-schema';
 import type { LoginReferrer } from '../login/login.component';
 import styles from './location-picker.scss';
@@ -47,7 +50,7 @@ const LocationPickerView: React.FC<LocationPickerProps> = ({ hideWelcomeMessage,
   const [searchParams] = useSearchParams();
   const checkboxId = useId();
   const isUpdateFlow = useMemo(() => searchParams.get('update') === 'true', [searchParams]);
-  const { defaultLocation, updateDefaultLocation, savePreference, setSavePreference } =
+  const { defaultLocation, isLoadingDefaultLocation, updateDefaultLocation, savePreference, setSavePreference } =
     useDefaultLocation(isUpdateFlow);
   const {
     isLoading: isLoadingLocationCount,
@@ -55,7 +58,7 @@ const LocationPickerView: React.FC<LocationPickerProps> = ({ hideWelcomeMessage,
     firstLocation,
   } = useLocationCount(chooseLocation.useLoginLocationTag);
 
-  const { user, sessionLocation } = useSession();
+  const { authenticated, user, sessionLocation } = useSession();
   const { currentUser, userProperties } = useMemo(
     () => ({
       currentUser: user?.display,
@@ -66,22 +69,41 @@ const LocationPickerView: React.FC<LocationPickerProps> = ({ hideWelcomeMessage,
 
   const hasNoLocations = !isLoadingLocationCount && locationCount === 0;
 
-  const [activeLocation, setActiveLocation] = useState(() => {
+  // A cleared selection (including when searching) must take precedence over the browser hint.
+  const [selectedLocation, setSelectedLocation] = useState<string | null | undefined>(() => {
     if (currentLocationUuid && hideWelcomeMessage) {
       return currentLocationUuid;
     }
-    return sessionLocation?.uuid ?? defaultLocation;
+    return sessionLocation?.uuid ?? defaultLocation ?? undefined;
   });
 
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const locationTag = chooseLocation.useLoginLocationTag ? 'Login Location' : undefined;
+  const isManualLoginPicker = chooseLocation.enabled && !isUpdateFlow && !hideWelcomeMessage && locationCount !== 1;
+  const storageKey =
+    isManualLoginPicker && authenticated && user?.uuid ? getLastLoginLocationKey(user.uuid) : undefined;
+  const lastLocationUuid = useMemo(() => readLastLoginLocation(storageKey), [storageKey]);
+  const rememberedLocationUuid =
+    !isLoadingLocationCount &&
+    !hasNoLocations &&
+    !sessionLocation?.uuid &&
+    !defaultLocation &&
+    !isLoadingDefaultLocation
+      ? lastLocationUuid
+      : undefined;
+  const rememberedLocation = useRememberedLoginLocation(rememberedLocationUuid, locationTag);
+
+  const activeLocation =
+    selectedLocation === undefined ? rememberedLocation?.resource.id : (selectedLocation ?? undefined);
+  const [submissionStatus, setSubmissionStatus] = useState<'idle' | 'submitting' | 'failed'>('idle');
+  const isSubmitting = submissionStatus === 'submitting';
 
   const { state } = useLocation() as unknown as Omit<Location, 'state'> & {
     state: LoginReferrer;
   };
 
   const changeLocation = useCallback(
-    (locationUuid?: string, saveUserPreference?: boolean) => {
-      setIsSubmitting(true);
+    (locationUuid: string, saveUserPreference: boolean, lastLoginLocationKey?: string) => {
+      setSubmissionStatus('submitting');
 
       const referrer = state?.referrer;
       const returnToUrl = searchParams.get('returnToUrl');
@@ -89,45 +111,57 @@ const LocationPickerView: React.FC<LocationPickerProps> = ({ hideWelcomeMessage,
       const sessionDefined = setSessionLocation(locationUuid, new AbortController());
 
       updateDefaultLocation(locationUuid, saveUserPreference);
-      sessionDefined.then(() => {
-        if (referrer && referrer.startsWith('/') && !['/', '/login', '/login/location'].includes(referrer)) {
-          navigate({ to: '${openmrsSpaBase}' + referrer });
-          return;
-        }
-        if (returnToUrl && isSafeReturnUrl(returnToUrl)) {
-          navigate({ to: returnToUrl });
-        } else {
-          navigate({ to: config.links.loginSuccess });
-        }
-      });
+      sessionDefined.then(
+        (result: SessionStore | Session | undefined) => {
+          const session = result && ('loaded' in result ? result.session : result);
+          if (
+            lastLoginLocationKey &&
+            session?.authenticated &&
+            session.user?.uuid === user?.uuid &&
+            session.sessionLocation?.uuid === locationUuid
+          ) {
+            saveLastLoginLocation(lastLoginLocationKey, locationUuid);
+          }
+          if (referrer && referrer.startsWith('/') && !['/', '/login', '/login/location'].includes(referrer)) {
+            navigate({ to: '${openmrsSpaBase}' + referrer });
+            return;
+          }
+          if (returnToUrl && isSafeReturnUrl(returnToUrl)) {
+            navigate({ to: returnToUrl });
+          } else {
+            navigate({ to: config.links.loginSuccess });
+          }
+        },
+        () => setSubmissionStatus('failed'),
+      );
     },
-    [state?.referrer, config.links.loginSuccess, updateDefaultLocation, searchParams],
+    [state?.referrer, config.links.loginSuccess, updateDefaultLocation, searchParams, user?.uuid],
   );
 
-  // Handle cases where the location picker is disabled or there is only one location.
-  // Skipped in the update flow so the "Change location" link always shows the picker.
+  // After a failed automatic selection, leave the location selected for a manual retry.
   useEffect(() => {
-    if (isLoadingLocationCount || isUpdateFlow) return;
-
-    if (locationCount === 1 || (!chooseLocation.enabled && locationCount > 0)) {
-      if (firstLocation?.resource?.id) {
-        changeLocation(firstLocation.resource.id, true);
-      } else {
-        console.error('Expected location data is missing', { firstLocation, locationCount });
-      }
-    }
-  }, [locationCount, isLoadingLocationCount, isUpdateFlow]);
-
-  // Handle cases where the login location is present in the userProperties.
-  useEffect(() => {
-    if (isUpdateFlow) {
+    if (isUpdateFlow || isLoadingLocationCount || submissionStatus !== 'idle') {
       return;
     }
-    if (defaultLocation && !isSubmitting) {
-      setActiveLocation(defaultLocation);
-      changeLocation(defaultLocation, true);
+
+    const selectFirst = locationCount === 1 || (!chooseLocation.enabled && locationCount > 0);
+    const locationUuid = selectFirst ? firstLocation?.resource?.id : defaultLocation;
+    if (locationUuid) {
+      setSelectedLocation(locationUuid);
+      changeLocation(locationUuid, true);
+    } else if (selectFirst) {
+      console.error('Expected location data is missing', { firstLocation, locationCount });
     }
-  }, [changeLocation, isSubmitting, defaultLocation, isUpdateFlow]);
+  }, [
+    changeLocation,
+    chooseLocation.enabled,
+    defaultLocation,
+    firstLocation,
+    isLoadingLocationCount,
+    isUpdateFlow,
+    locationCount,
+    submissionStatus,
+  ]);
 
   const handleSubmit = useCallback(
     (evt: React.FormEvent<HTMLFormElement>) => {
@@ -137,9 +171,9 @@ const LocationPickerView: React.FC<LocationPickerProps> = ({ hideWelcomeMessage,
         return;
       }
 
-      changeLocation(activeLocation, savePreference);
+      changeLocation(activeLocation, savePreference, savePreference ? undefined : storageKey);
     },
-    [activeLocation, changeLocation, savePreference],
+    [activeLocation, changeLocation, savePreference, storageKey],
   );
 
   return (
@@ -176,10 +210,11 @@ const LocationPickerView: React.FC<LocationPickerProps> = ({ hideWelcomeMessage,
             <>
               <LocationPicker
                 selectedLocationUuid={activeLocation}
-                defaultLocationUuid={userProperties.defaultLocation}
-                locationTag={chooseLocation.useLoginLocationTag && 'Login Location'}
+                defaultLocationUuid={userProperties?.defaultLocation}
+                pinnedLocation={rememberedLocation}
+                locationTag={locationTag}
                 locationsPerRequest={Math.max(chooseLocation.locationsPerRequest, 1)}
-                onChange={(locationUuid) => setActiveLocation(locationUuid)}
+                onChange={(locationUuid) => setSelectedLocation(locationUuid ?? null)}
               />
               <div className={styles.footerContainer}>
                 <Checkbox

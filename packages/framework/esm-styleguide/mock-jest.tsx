@@ -1,5 +1,6 @@
 import React from 'react';
 import { type Diagnosis } from '@openmrs/esm-emr-api';
+import { type LocationPicker as LocationPickerComponent } from './src/location-picker/location-picker.component';
 
 /* Please keep these stubs in alphabetical order for readability */
 
@@ -174,8 +175,10 @@ export { CardHeader, ErrorCard, Pagination, PageHeader, PageHeaderContent } from
 export const OpenmrsDatePicker = () => <span>OpenmrsDatePicker</span>;
 export const OpenmrsDateRangePicker = () => <span>OpenmrsDateRangePicker</span>;
 
-export const LocationPicker = jest.fn(({ onChange, selectedLocationUuid }) => {
-  const locations = [
+type LocationPickerProps = React.ComponentProps<typeof LocationPickerComponent>;
+
+export const LocationPicker = jest.fn(({ onChange, selectedLocationUuid, pinnedLocation }: LocationPickerProps) => {
+  const mockLocations = [
     {
       uuid: 'uuid_1',
       name: 'location_1',
@@ -185,6 +188,12 @@ export const LocationPicker = jest.fn(({ onChange, selectedLocationUuid }) => {
       name: 'location_2',
     },
   ];
+  const locations = pinnedLocation
+    ? [
+        { uuid: pinnedLocation.resource.id, name: pinnedLocation.resource.name },
+        ...mockLocations.filter((location) => location.uuid !== pinnedLocation.resource.id),
+      ]
+    : mockLocations;
   return (
     <div>
       {locations.map((location) => (
