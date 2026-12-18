@@ -101,6 +101,7 @@
   "unsavedChangesTitleText": "Unsaved changes",
   "viewSetupProgress": "View setup progress",
   "waitingForServer": "Waiting for the server",
+  "worklistCouldNotLoad": "Could not load this list",
   "workspaceHeader": "Workspace header",
   "yearAbbreviation": "yr",
   "yearsAbbreviation": "yrs"
