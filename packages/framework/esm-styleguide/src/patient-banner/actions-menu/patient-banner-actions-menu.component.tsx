@@ -114,10 +114,12 @@ export function PatientBannerActionsMenu({
           aria-controls={menuId}
           aria-expanded={menuIsOpen}
           aria-haspopup="true"
+          aria-label={getCoreTranslation('actions', 'Actions')}
           id={triggerId}
           onClick={toggleShowMenu}
           onKeyDown={handleMenuKeyDown}
           ref={triggerRef}
+          title={getCoreTranslation('actions', 'Actions')}
         >
           <span className={styles.actionsButtonText}>{getCoreTranslation('actions', 'Actions')}</span>{' '}
           <OverflowMenuVertical size={16} style={{ marginLeft: '0.5rem', fill: '#78A9FF' }} />
