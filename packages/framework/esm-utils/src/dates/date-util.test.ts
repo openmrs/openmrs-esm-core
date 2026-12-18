@@ -11,6 +11,7 @@ import {
   formatTime,
   registerDefaultCalendar,
   formatPartialDate,
+  formatBirthDate,
   formatDuration,
   duration,
   formatDurationBetween,
@@ -587,5 +588,62 @@ describe('formatDurationBetween', () => {
       formatOptions: { style: 'narrow' },
     });
     expect(result).toMatch(/2y.*3m/);
+  });
+});
+
+describe('formatBirthDate', () => {
+  const referenceDate = dayjs('2024-03-31T12:00:00');
+  let originalLocale: string;
+
+  beforeEach(() => {
+    originalLocale = window.i18next.language;
+    window.i18next.language = 'en';
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(referenceDate.toDate());
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    window.i18next.language = originalLocale;
+  });
+
+  it('shows a year-only estimated birthdate at year precision', () => {
+    expect(formatBirthDate('1993')).toEqual('1993');
+  });
+
+  it('shows a year-and-month estimated birthdate at month precision, even in the current month', () => {
+    expect(formatBirthDate('2024-03')).toEqual('Mar 2024');
+  });
+
+  it('shows an exact birthdate in full, even when it falls today', () => {
+    expect(formatBirthDate('2024-03-31')).toEqual('31-Mar-2024');
+  });
+
+  it('never shows "Today" or a time for a birthdate', () => {
+    vi.useRealTimers();
+    const today = dayjs().format('YYYY-MM-DD');
+    expect(formatBirthDate(today)).not.toMatch(/Today/);
+    expect(formatBirthDate(today)).not.toMatch(/\d{1,2}:\d{2}/);
+    expect(formatPartialDate(today)).toMatch(/Today/);
+  });
+
+  it('accepts display options such as wide mode without repeating the birthdate options', () => {
+    expect(formatBirthDate('2024-03-31', { mode: 'wide' })).toEqual('31 \u2014 Mar \u2014 2024');
+  });
+
+  describe.each(['bn', 'ar_SY', 'ne'])('with locale %s', (locale) => {
+    it('formats birthdates without crashing', () => {
+      window.i18next.language = locale;
+      const expected = new Intl.DateTimeFormat(locale.replace('_', '-'), {
+        year: 'numeric',
+        month: 'short',
+        day: '2-digit',
+      }).format(new Date('2020-03-22T12:00:00'));
+
+      expect(formatBirthDate('2020-03-22')).toEqual(expected);
+      expect(formatBirthDate('2020')).toBeTruthy();
+      expect(formatBirthDate('2020-03')).toBeTruthy();
+    });
   });
 });
