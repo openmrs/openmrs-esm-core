@@ -1,0 +1,11 @@
+{
+  "name": "@openmrs/esm-named-validators-fixture-app",
+  "version": "1.0.0",
+  "private": true,
+  "browser": "dist/openmrs-esm-named-validators-fixture-app.js",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "peerDependencies": {
+    "react": "18.x"
+  }
+}

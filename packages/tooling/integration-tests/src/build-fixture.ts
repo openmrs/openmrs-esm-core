@@ -1,7 +1,7 @@
 // Builds the `remote-app` fixture with one of the shared bundler configs, and the app shell with its
 // own, for tests that need to inspect what a real OpenMRS build emits rather than what its config
 // says it will.
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 
@@ -23,6 +23,12 @@ export type FixtureBuild = {
   scripts: Record<string, string>;
   /** Every emitted stylesheet, keyed by filename. Empty in development, where `style-loader` inlines. */
   stylesheets: Record<string, string>;
+  /** Every emitted JSON file, keyed by filename: `routes.json`, `config-schema.json`. */
+  json: Record<string, string>;
+  /** Every warning the compilation reported, for tests about what a build tells a developer. */
+  warnings: Array<string>;
+  /** Every file the build watches, as a watch-mode rebuild would. */
+  fileDependencies: Array<string>;
   /** Graph of every module in the build. Keys are module names. Values are modules that depend on that module. */
   moduleGraph: Record<string, string[]>;
 };
@@ -70,9 +76,11 @@ export function cleanUpFixtureBuilds() {
   for (const dir of tempDirs) {
     rmSync(dir, { recursive: true, force: true });
   }
-  // Module Federation generates its entry module inside the fixture rather than in `output.path`.
+  // Module Federation generates its entry module inside the fixture rather than in `output.path`,
+  // and the config schema plugin writes its generated validators and its cache there too.
   for (const root of builtRoots) {
     rmSync(join(root, 'node_modules', '.federation'), { recursive: true, force: true });
+    rmSync(join(root, 'node_modules', '.cache', 'openmrs'), { recursive: true, force: true });
   }
 }
 
@@ -164,6 +172,11 @@ export function buildFixtureApp(
         entry,
         scripts,
         stylesheets: emitted('.css'),
+        json: emitted('.json'),
+        warnings: (stats.toJson({ all: false, warnings: true }).warnings ?? []).map((warning: any) =>
+          String(warning?.message ?? warning),
+        ),
+        fileDependencies: Array.from<string>(stats.compilation.fileDependencies),
         moduleGraph: moduleGraphOf(stats),
       };
     } finally {
@@ -240,4 +253,18 @@ export function buildAppShell() {
   })();
 
   return appShellBuild;
+}
+
+/**
+ * Dates everything under `root` ten seconds back. The config schema plugin does not cache an extraction
+ * that read a file written moments before it, so a test of its cache must start from settled files.
+ */
+export function settleFiles(root: string) {
+  const past = new Date(Date.now() - 10_000);
+
+  for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
+    utimesSync(join(entry.parentPath, entry.name), past, past);
+  }
+
+  utimesSync(root, past, past);
 }

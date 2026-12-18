@@ -83,12 +83,12 @@ function renderShell(options, files) {
     openmrsDefaultLocale: options.defaultLocale || 'en',
     openmrsImportmapDef: importmap?.type === 'inline' ? importmap.value : undefined,
     openmrsImportmapUrl: importmap?.type === 'url' ? importmap.value : url('importmap.json'),
-    openmrsRoutesDef: routes?.type === 'inline' ? routes.value : undefined,
+    openmrsRoutesDef: routes?.type === 'inline' ? escapeJsonForScript(routes.value) : undefined,
     openmrsRoutesUrl: routes?.type === 'url' ? routes.value : url('routes.registry.json'),
     openmrsEnvironment: normalizeEnvironment(options.env),
     openmrsConfigUrls: (options.configUrls ?? []).map((configUrl) => JSON.stringify(configUrl)).join(', '),
-    openmrsCoreImportmap: options.coreImportmap && JSON.stringify(options.coreImportmap),
-    openmrsCoreRoutes: options.coreRoutes && JSON.stringify({ routes: options.coreRoutes }),
+    openmrsCoreImportmap: options.coreImportmap && inlineJson(options.coreImportmap),
+    openmrsCoreRoutes: options.coreRoutes && inlineJson({ routes: options.coreRoutes }),
     openmrsStylesheets: files.stylesheets,
     openmrsExtraAssets: options.extraAssets ?? [],
     headTags,
@@ -104,6 +104,19 @@ function renderShell(options, files) {
  * @param {string} pageTitle
  * @param {Array<{ src: string, sizes: string, type: string }>} icons
  */
+/**
+ * JSON for an inline `<script>`. `<` is escaped so that text such as a schema description containing
+ * `</script>` cannot end the element early; `JSON.parse` reads `\u003c` back as `<`.
+ */
+function inlineJson(value) {
+  return escapeJsonForScript(JSON.stringify(value));
+}
+
+/** The same for JSON that is already text. `<` can only occur inside a JSON string, where the escape is valid. */
+function escapeJsonForScript(json) {
+  return json.replace(/</g, '\\u003c');
+}
+
 function renderManifest(pageTitle, icons) {
   const content = JSON.stringify(
     {

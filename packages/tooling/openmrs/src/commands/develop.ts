@@ -1,16 +1,17 @@
 import express from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import { basename, resolve } from 'node:path';
-import { readFileSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { type Stats, readFileSync, unwatchFile, watchFile } from 'node:fs';
 import {
   type ImportmapDeclaration,
   type RoutesDeclaration,
+  type WatchedApp,
   loadShell,
   logInfo,
   logWarn,
   removeTrailingSlash,
 } from '../utils';
+import { getAppRoutes } from '../utils/dependencies';
 
 export interface DevelopArgs {
   port: number;
@@ -19,7 +20,7 @@ export interface DevelopArgs {
   open: boolean;
   importmap: ImportmapDeclaration;
   routes: RoutesDeclaration;
-  watchedRoutesPaths: Record<string, string>;
+  watchedApps: Record<string, WatchedApp>;
   spaPath: string;
   apiUrl: string;
   configUrls: Array<string>;
@@ -28,7 +29,7 @@ export interface DevelopArgs {
 }
 
 export async function runDevelop(args: DevelopArgs, signal?: AbortSignal) {
-  const { backend, host, port, open, importmap, routes, watchedRoutesPaths, configUrls, configFiles, addCookie } = args;
+  const { backend, host, port, open, importmap, routes, watchedApps, configUrls, configFiles, addCookie } = args;
   const apiUrl = removeTrailingSlash(args.apiUrl);
   const spaPath = removeTrailingSlash(args.spaPath);
   const app = express();
@@ -65,28 +66,29 @@ export async function runDevelop(args: DevelopArgs, signal?: AbortSignal) {
 
   if (routes.type === 'inline') {
     let stringifiedRoutes = routes.value;
-    if (watchedRoutesPaths && !!Object.keys(watchedRoutesPaths).length) {
-      // watchedRoutesPath is keyed from package to path, but here we need to go from
-      // path to package.
-      const watchedRoutesByPath = Object.fromEntries(Object.entries(watchedRoutesPaths).map(([k, v]) => [v, k]));
+    if (watchedApps && !!Object.keys(watchedApps).length) {
+      logInfo(`Watching routes and configuration schemas for ${Object.keys(watchedApps).join(', ')}`);
 
-      logInfo(`Watching routes.json for ${Object.keys(watchedRoutesPaths).join(', ')}`);
-      // setup watchers for all the discovered routes.json files which update the in-memory map
-      (await import('node-watch')).default(Object.keys(watchedRoutesByPath), { delay: 0 }, async (event, name) => {
-        if (event === 'update') {
-          const updatedApp = watchedRoutesByPath[name];
-          if (updatedApp) {
+      // Polled rather than watched with OS events, because a schema file may not exist yet: the
+      // plugin writes it only once extraction first succeeds, and a polled path reports its creation.
+      for (const [appName, app] of Object.entries(watchedApps)) {
+        for (const path of app.paths) {
+          const onChange = (current: Stats, previous: Stats) => {
+            if (current.mtimeMs === previous.mtimeMs && current.size === previous.size) {
+              return;
+            }
+
+            // Rebuilt from every file, since reading back only the changed one would drop the others.
             const jsonRoutes = JSON.parse(stringifiedRoutes);
-            const version = jsonRoutes.routes[updatedApp]?.version;
-            jsonRoutes.routes[updatedApp] = {
-              ...JSON.parse(await readFile(name, 'utf8')),
-              version,
-            };
+            jsonRoutes.routes[appName] = getAppRoutes(app.sourceDirectory, app.project);
             stringifiedRoutes = JSON.stringify(jsonRoutes);
-            logInfo(`Updated routes for ${updatedApp}`);
-          }
+            logInfo(`Updated routes for ${appName}`);
+          };
+
+          watchFile(path, { interval: 500 }, onChange);
+          signal?.addEventListener('abort', () => unwatchFile(path, onChange));
         }
-      });
+      }
     }
 
     app.get(`${spaPath}/routes.registry.json`, (_, res) => {
