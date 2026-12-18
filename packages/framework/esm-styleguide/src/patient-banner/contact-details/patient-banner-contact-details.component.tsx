@@ -190,6 +190,7 @@ export function PatientBannerContactDetails({ patientId, deceased }: ContactDeta
       className={classNames(styles.contactDetails, {
         [styles.deceased]: deceased,
       })}
+      data-testid="patient-banner-contact-details-contain"
     >
       <div className={styles.row}>
         <div className={styles.col}>
