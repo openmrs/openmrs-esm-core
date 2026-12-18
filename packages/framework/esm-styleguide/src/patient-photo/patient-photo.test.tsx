@@ -33,6 +33,7 @@ vi.mock('react-i18next', () => ({
 
 const patientUuid = 'test-patient-uuid';
 const patientName = 'Freddy Mercury';
+const valuePath = '/openmrs/ws/rest/v1/obs/1c5e4b1e-2b0e-4f4e-9d1a-3f6a7b8c9d0e/value';
 
 describe('PatientPhoto', () => {
   it('renders a progressbar when the patient photo is loading', () => {
@@ -72,7 +73,7 @@ describe('PatientPhoto', () => {
 
     mockUsePatientPhoto.mockReturnValue({
       isLoading: false,
-      data: { imageSrc: 'invalid-url.jpg', dateTime: '2024-01-01' },
+      data: { imageSrc: valuePath, dateTime: '2024-01-01' },
       error: undefined,
     });
 
@@ -112,7 +113,7 @@ describe('PatientPhoto', () => {
 
     mockUsePatientPhoto.mockReturnValue({
       isLoading: false,
-      data: { imageSrc: 'valid-image.jpg', dateTime: '2024-01-01' },
+      data: { imageSrc: valuePath, dateTime: '2024-01-01' },
       error: undefined,
     });
 
@@ -123,7 +124,7 @@ describe('PatientPhoto', () => {
 
     const avatarImage = screen.getByRole('img', { name: 'Profile photo of Freddy Mercury' });
     expect(avatarImage).toBeInTheDocument();
-    expect(avatarImage).toHaveAttribute('src', '/valid-image.jpg');
+    expect(avatarImage).toHaveAttribute('src', `${window.location.origin}${valuePath}`);
     expect(avatarImage).toHaveAttribute('alt', 'Profile photo of Freddy Mercury');
 
     // Restore the original Image constructor
@@ -168,7 +169,7 @@ describe('PatientPhoto', () => {
 
     mockUsePatientPhoto.mockReturnValue({
       isLoading: false,
-      data: { imageSrc: 'valid-image.jpg', dateTime: '2024-01-01' },
+      data: { imageSrc: valuePath, dateTime: '2024-01-01' },
       error: undefined,
     });
 
@@ -183,5 +184,26 @@ describe('PatientPhoto', () => {
 
     // Restore the original Image constructor
     window.Image = originalImage;
+  });
+
+  it.each([
+    ['a protocol-relative path', `//evil.example${valuePath}`],
+    ['an absolute URL to another host', `https://evil.example${valuePath}`],
+    ['a non-http(s) URL', 'data:image/png;base64,iVBORw0KGgo='],
+    ['a path that is not a photo', '/openmrs/logout'],
+  ])('shows the generated avatar and loads nothing for %s', (_label, imageSrc) => {
+    const imageSpy = vi.spyOn(window, 'Image');
+    mockUsePatientPhoto.mockReturnValue({
+      isLoading: false,
+      data: { imageSrc, dateTime: '2024-01-01' },
+      error: undefined,
+    });
+
+    render(<PatientPhoto patientUuid={patientUuid} patientName={patientName} />);
+
+    expect(screen.getByTitle(patientName)).toHaveTextContent('FM');
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(imageSpy).not.toHaveBeenCalled();
+    imageSpy.mockRestore();
   });
 });
