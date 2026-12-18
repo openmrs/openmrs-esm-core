@@ -39,17 +39,23 @@ const VerificationCodeInput: React.FC<VerificationCodeInputProps> = ({
 
   // Handle typing and browser/OS autofill
   const handleCodeInputChange = (event: React.ChangeEvent<HTMLInputElement>, index: number) => {
-    const digits = event.target.value.replace(/\D/g, '');
+    const raw = event.target.value;
+    const digits = raw.replace(/\D/g, '');
+    const existing = digitsArray[index];
 
     if (digits.length === 0) {
-      if (index < value.length) {
+      if (raw === '' && index < value.length) {
         onChange(value.slice(0, index) + value.slice(index + 1));
       }
       return;
     }
 
-    if (digits.length <= 2) {
-      const char = digits[digits.length - 1];
+    if (existing && raw.length > digits.length && digits === existing) {
+      return;
+    }
+
+    if (digits.length === 1 || (existing && digits.length === 2)) {
+      const char = existing && digits.length === 2 ? (digits[0] === existing ? digits[1] : digits[0]) : digits[0];
       const clampedIndex = Math.min(index, value.length);
       const nextValue = (value.slice(0, clampedIndex) + char + value.slice(clampedIndex + 1)).slice(0, length);
       onChange(nextValue);

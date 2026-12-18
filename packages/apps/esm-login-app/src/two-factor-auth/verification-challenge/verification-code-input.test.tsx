@@ -225,7 +225,7 @@ describe('VerificationCodeInput', () => {
     expect(inputs[5]).toHaveValue('4');
   });
 
-  it('should allow typing over an already filled box', async () => {
+  it('should allow typing over an already filled box (before or after existing digit)', async () => {
     const user = userEvent.setup();
     const onChangeMock = vi.fn();
     render(<ControlledHarness initialValue="123456" onChange={onChangeMock} />);
@@ -235,6 +235,36 @@ describe('VerificationCodeInput', () => {
     expect(onChangeMock).toHaveBeenLastCalledWith('923456');
     expect(inputs[0]).toHaveValue('9');
     expect(inputs[1]).toHaveFocus();
+
+    // Typing before an existing digit should replace with the newly typed digit
+    fireEvent.change(inputs[1], { target: { value: '82' } });
+    expect(onChangeMock).toHaveBeenLastCalledWith('983456');
+    expect(inputs[1]).toHaveValue('8');
+    expect(inputs[2]).toHaveFocus();
+  });
+
+  it('should spread a 2-digit non-paste input into an empty box across two boxes', () => {
+    const onChangeMock = vi.fn();
+    render(<ControlledHarness onChange={onChangeMock} />);
+
+    const inputs = screen.getAllByRole('textbox');
+    fireEvent.change(inputs[0], { target: { value: '42' } });
+
+    expect(onChangeMock).toHaveBeenLastCalledWith('42');
+    expect(inputs[0]).toHaveValue('4');
+    expect(inputs[1]).toHaveValue('2');
+    expect(inputs[2]).toHaveFocus();
+  });
+
+  it('should not erase a selected filled box when a non-digit is typed', () => {
+    const onChangeMock = vi.fn();
+    render(<ControlledHarness initialValue="123456" onChange={onChangeMock} />);
+
+    const inputs = screen.getAllByRole('textbox');
+    fireEvent.change(inputs[2], { target: { value: 'A' } });
+
+    expect(onChangeMock).not.toHaveBeenCalled();
+    expect(inputs[2]).toHaveValue('3');
   });
 
   it('should clear all boxes when value is reset programmatically', () => {
