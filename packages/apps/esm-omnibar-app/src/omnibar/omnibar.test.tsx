@@ -28,7 +28,7 @@ import {
   userHasAccess,
 } from '@openmrs/esm-framework';
 import { formatPartialDate } from '@openmrs/esm-utils';
-import { configSchema as appConfigSchema, type OmnibarConfig } from '../config-schema';
+import { configSchema as appConfigSchema, type Destination, type OmnibarConfig } from '../config-schema';
 import routes from '../routes.json';
 import packageJson from '../../package.json';
 import ChartLookupProvider from '../providers/chart-lookup.provider';
@@ -574,6 +574,116 @@ describe('DestinationsProvider', () => {
 
     expect(titlesFor('cohort')).not.toContain('Patient lists');
     expect(titlesFor('list')).toContain('Patient lists');
+  });
+
+  const makeDestination = (label: string, path: string, extra: Partial<Destination> = {}): Destination => ({
+    description: '',
+    keywords: [],
+    privilege: '',
+    ...extra,
+    label,
+    path,
+  });
+
+  it('defines the 7 default RefApp destination routes without page privileges', () => {
+    const defaults = getDefaultsFromConfigSchema(appConfigSchema) as OmnibarConfig;
+    expect(
+      defaults.destinations.map(({ label, path, privilege }) => ({
+        label,
+        path,
+        privilege: privilege || undefined,
+      })),
+    ).toEqual([
+      { label: 'Home', path: '${openmrsSpaBase}/home', privilege: undefined },
+      { label: 'Register a patient', path: '${openmrsSpaBase}/patient-registration', privilege: undefined },
+      { label: 'Appointments', path: '${openmrsSpaBase}/home/appointments', privilege: undefined },
+      { label: 'Service queues', path: '${openmrsSpaBase}/home/service-queues', privilege: undefined },
+      { label: 'Patient lists', path: '${openmrsSpaBase}/home/patient-lists', privilege: undefined },
+      { label: 'Ward', path: '${openmrsSpaBase}/home/ward', privilege: undefined },
+      { label: 'Bed management', path: '${openmrsSpaBase}/bed-management', privilege: undefined },
+    ]);
+  });
+
+  it('ranks label prefixes, word prefixes, and keyword prefixes, and caps results at 5', () => {
+    const defaults = getDefaultsFromConfigSchema(configSchema) as OmnibarConfig;
+    mockUseConfig.mockReturnValue({
+      ...defaults,
+      destinations: [
+        makeDestination('Unrelated', '${openmrsSpaBase}/unrelated', { keywords: ['other'] }),
+        makeDestination('Embedded words', '${openmrsSpaBase}/embedded', { keywords: ['nested'] }),
+        makeDestination('Inpatient', '${openmrsSpaBase}/inpatient', { keywords: ['beds'] }),
+        makeDestination('Admission', '${openmrsSpaBase}/admission', { keywords: ['bedding'] }),
+        makeDestination('Ward', '${openmrsSpaBase}/home/ward', { keywords: ['bed'] }),
+        makeDestination('Patient beds', '${openmrsSpaBase}/patient-beds'),
+        makeDestination('Empty bed list', '${openmrsSpaBase}/empty-beds'),
+        makeDestination('Bed management', '${openmrsSpaBase}/bed-management'),
+        makeDestination('Beds overview', '${openmrsSpaBase}/beds-overview'),
+      ],
+    });
+    const report = vi.fn();
+    render(<DestinationsProvider query="BED" context={{ scope: 'global', locale: 'en' }} report={report} />);
+
+    const titles = report.mock.calls.at(-1)[0].results.map((r) => r.title);
+    expect(titles).toEqual(['Bed management', 'Beds overview', 'Patient beds', 'Empty bed list', 'Inpatient']);
+  });
+
+  it('filters destinations by privilege and hides privileged pages without a user', () => {
+    const defaults = getDefaultsFromConfigSchema(configSchema) as OmnibarConfig;
+    mockUseConfig.mockReturnValue({
+      ...defaults,
+      destinations: [
+        makeDestination('Public page', '${openmrsSpaBase}/public'),
+        makeDestination('Ward page', '${openmrsSpaBase}/home/ward', { privilege: 'App: ward' }),
+        makeDestination('Admin page', '${openmrsSpaBase}/admin', { privilege: 'App: admin' }),
+      ],
+    });
+
+    const queryTitles = () => {
+      const report = vi.fn();
+      render(<DestinationsProvider query="page" context={{ scope: 'global', locale: 'en' }} report={report} />);
+      return report.mock.calls.at(-1)[0].results.map((r) => r.title);
+    };
+
+    const userWithWardPrivilege = { uuid: 'ward-nurse' };
+    vi.mocked(useSession).mockReturnValue({
+      authenticated: true,
+      sessionId: 's',
+      user: userWithWardPrivilege,
+    } as Session);
+    vi.mocked(userHasAccess).mockImplementation((privilege) => privilege === 'App: ward');
+    expect(queryTitles()).toEqual(['Public page', 'Ward page']);
+    expect(userHasAccess).toHaveBeenCalledWith('App: ward', userWithWardPrivilege);
+    expect(userHasAccess).toHaveBeenCalledWith('App: admin', userWithWardPrivilege);
+
+    vi.mocked(userHasAccess).mockReturnValue(false);
+    expect(queryTitles()).toEqual(['Public page']);
+
+    vi.mocked(useSession).mockReturnValue({ authenticated: false, sessionId: null } as Session);
+    expect(queryTitles()).toEqual(['Public page']);
+  });
+
+  it('uses custom destinations when config replaces the default list', () => {
+    const defaults = getDefaultsFromConfigSchema(configSchema) as OmnibarConfig;
+    mockUseConfig.mockReturnValue({
+      ...defaults,
+      destinations: [makeDestination('Radiology', '${openmrsSpaBase}/radiology', { keywords: ['xray'] })],
+    });
+
+    const resultsFor = (query: string) => {
+      const report = vi.fn();
+      render(<DestinationsProvider query={query} context={{ scope: 'global', locale: 'en' }} report={report} />);
+      return report.mock.calls.at(-1)[0].results;
+    };
+
+    expect(resultsFor('ward')).toEqual([]);
+    expect(resultsFor('xray')).toEqual([
+      {
+        id: '${openmrsSpaBase}/radiology',
+        title: 'Radiology',
+        subtitle: undefined,
+        target: { type: 'navigate', to: '${openmrsSpaBase}/radiology' },
+      },
+    ]);
   });
 });
 
@@ -2896,7 +3006,7 @@ describe('Omnibar with providers mounted through the slot', () => {
         await user.type(screen.getByRole('combobox', { name: /search this chart/i }), 'admission');
         await waitFor(() => expect(ward()).toHaveAttribute('aria-selected', 'true'), { timeout: 800 });
         await user.keyboard('{Enter}');
-        expect(landedOn()).toBe('/openmrs/spa/ward');
+        expect(landedOn()).toBe('/openmrs/spa/home/ward');
       });
 
       it("waits for chart lookup's values before giving a destination the highlight", async () => {
@@ -4219,7 +4329,7 @@ describe('Omnibar with providers mounted through the slot', () => {
         await user.type(screen.getByRole('combobox'), 'ward');
 
         await user.click(screen.getByRole('option', { name: 'Ward' }));
-        expect(landedOn()).toBe('/openmrs/spa/ward');
+        expect(landedOn()).toBe('/openmrs/spa/home/ward');
       });
 
       it('keeps the bar working, and strips direction controls, when a patient row sends odd identifiers', async () => {
@@ -4364,7 +4474,7 @@ describe('Omnibar with providers mounted through the slot', () => {
           ).toHaveLength(1);
           expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Ward']);
           await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
-          expect(landedOn()).toBe('/openmrs/spa/ward');
+          expect(landedOn()).toBe('/openmrs/spa/home/ward');
         },
       );
 
@@ -4439,7 +4549,7 @@ describe('Omnibar with providers mounted through the slot', () => {
         expect(screen.getByText('Still indexing; results may be incomplete')).toBeInTheDocument();
         expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Ward']);
         await user.keyboard('{Enter}');
-        expect(landedOn()).toBe('/openmrs/spa/ward');
+        expect(landedOn()).toBe('/openmrs/spa/home/ward');
       });
 
       it("doesn't say nothing matches while a group is still indexing, even with nothing found yet", async () => {

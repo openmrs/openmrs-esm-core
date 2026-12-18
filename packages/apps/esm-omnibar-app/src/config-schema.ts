@@ -157,7 +157,7 @@ export const configSchema = {
         keywords: ['queue', 'triage', 'waiting'],
       },
       { label: 'Patient lists', path: '${openmrsSpaBase}/home/patient-lists', keywords: ['list'] },
-      { label: 'Ward', path: '${openmrsSpaBase}/ward', keywords: ['inpatient', 'admit', 'admission', 'beds'] },
+      { label: 'Ward', path: '${openmrsSpaBase}/home/ward', keywords: ['inpatient', 'admit', 'admission', 'beds'] },
       { label: 'Bed management', path: '${openmrsSpaBase}/bed-management', keywords: ['beds', 'bed'] },
     ],
     _validators: [

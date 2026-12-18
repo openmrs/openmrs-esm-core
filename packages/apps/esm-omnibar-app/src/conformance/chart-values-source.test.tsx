@@ -239,7 +239,7 @@ describe('a second provider of chart values from another app, inside a chart', (
 
     expect(ward()).toHaveAttribute('aria-selected', 'true');
     await user.keyboard('{Enter}');
-    expect(landedOn()).toBe('/openmrs/spa/ward');
+    expect(landedOn()).toBe('/openmrs/spa/home/ward');
   });
 
   it('gives the destination the highlight when the grace period ends with no answer', async () => {
@@ -253,7 +253,7 @@ describe('a second provider of chart values from another app, inside a chart', (
     await wait(300);
     expect(ward()).toHaveAttribute('aria-selected', 'true');
     await user.keyboard('{Enter}');
-    expect(landedOn()).toBe('/openmrs/spa/ward');
+    expect(landedOn()).toBe('/openmrs/spa/home/ward');
   });
 
   it('leaves a row the user arrowed to alone when its values arrive', async () => {
@@ -269,7 +269,7 @@ describe('a second provider of chart values from another app, inside a chart', (
     expect(await record()).toHaveAttribute('aria-selected', 'false');
     expect(ward()).toHaveAttribute('aria-selected', 'true');
     await user.keyboard('{Enter}');
-    expect(landedOn()).toBe('/openmrs/spa/ward');
+    expect(landedOn()).toBe('/openmrs/spa/home/ward');
   });
 
   it('keeps the destination waiting past the grace period while it is still indexing with nothing found, and opens what the re-check finds', async () => {
@@ -303,7 +303,7 @@ describe('a second provider of chart values from another app, inside a chart', (
     await wait(500);
     expect(ward()).toHaveAttribute('aria-selected', 'true');
     await user.keyboard('{Enter}');
-    expect(landedOn()).toBe('/openmrs/spa/ward');
+    expect(landedOn()).toBe('/openmrs/spa/home/ward');
   });
 
   it('hands the highlight up to its row when a slow first answer arrives after the grace period', async () => {
@@ -334,7 +334,7 @@ describe('a second provider of chart values from another app, inside a chart', (
     expect(await record()).toHaveAttribute('aria-selected', 'false');
     expect(ward()).toHaveAttribute('aria-selected', 'true');
     await user.keyboard('{Enter}');
-    expect(landedOn()).toBe('/openmrs/spa/ward');
+    expect(landedOn()).toBe('/openmrs/spa/home/ward');
   });
 
   describe('when a slow or failed first answer turns out to be the chart still indexing', () => {
@@ -377,7 +377,7 @@ describe('a second provider of chart values from another app, inside a chart', (
       await record();
       expect(ward()).toHaveAttribute('aria-selected', 'true');
       await user.keyboard('{Enter}');
-      expect(landedOn()).toBe('/openmrs/spa/ward');
+      expect(landedOn()).toBe('/openmrs/spa/home/ward');
     });
 
     it('takes the highlight back when a failed search is asked again and the chart is still indexing', async () => {
