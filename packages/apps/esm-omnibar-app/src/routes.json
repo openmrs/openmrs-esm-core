@@ -4,6 +4,13 @@
     "webservices.rest": ">=2.2.0",
     "fhir2": ">=1.2"
   },
+  "featureFlags": [
+    {
+      "flagName": "omnibar",
+      "label": "Omnibar",
+      "description": "Enables the omnibar search and command bar in the top bar (Ctrl/⌘K or /) and the Query results section in the patient chart."
+    }
+  ],
   "pages": [
     {
       "component": "sessionChangePage",
@@ -17,6 +24,7 @@
       "name": "omnibar",
       "component": "omnibar",
       "slot": "top-nav-actions-slot",
+      "featureFlag": "omnibar",
       "order": 0
     },
     {
@@ -43,6 +51,7 @@
       "name": "omnibar-query-results-dashboard",
       "component": "queryResultsDashboardLink",
       "slot": "patient-chart-dashboard-slot",
+      "featureFlag": "omnibar",
       "order": 100,
       "meta": { "slot": "omnibar-query-results-dashboard-slot", "path": "query-results", "title": "Query results" }
     },
@@ -50,6 +59,7 @@
       "name": "omnibar-query-results-page",
       "component": "queryResultsPage",
       "slot": "omnibar-query-results-dashboard-slot",
+      "featureFlag": "omnibar",
       "meta": { "fullWidth": true }
     },
     {
