@@ -16,6 +16,10 @@
       "types": "./dist/public.d.ts",
       "default": "./dist/public.js"
     },
+    "./src/internal": {
+      "types": "./dist/internal.d.ts",
+      "default": "./dist/internal.js"
+    },
     "./mock": {
       "import": "./mock.ts",
       "require": "./mock-jest.ts"
