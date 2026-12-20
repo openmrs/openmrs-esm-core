@@ -293,6 +293,23 @@ describe('ExtensionSlot, Extension, and useExtensionSlotMeta', () => {
     expect(within(screen.getByTestId('Hindi')).getByRole('heading')).toHaveTextContent('hi');
   });
 
+  it('Extension Slot renders the fallback only when it has no extensions', async () => {
+    registerSimpleExtension('Urdu', 'esm-languages-app');
+
+    const App = openmrsComponentDecorator({
+      moduleName: 'esm-languages-app',
+      featureName: 'Languages',
+      disableTranslations: true,
+    })(() => <ExtensionSlot name="Box" fallback={<div>Nothing here</div>} />);
+
+    render(<App />);
+    expect(await screen.findByText('Nothing here')).toBeInTheDocument();
+
+    act(() => attach('Box', 'Urdu'));
+    await waitFor(() => expect(screen.getByText('Urdu')).toBeInTheDocument());
+    expect(screen.queryByText('Nothing here')).not.toBeInTheDocument();
+  });
+
   it('Extensions behind feature flags only render when their feature flag is enabled', async () => {
     registerSimpleExtension('Arabic', 'esm-languages-app');
     registerSimpleExtension('Turkish', 'esm-languages-app', undefined, undefined, 'turkic');
