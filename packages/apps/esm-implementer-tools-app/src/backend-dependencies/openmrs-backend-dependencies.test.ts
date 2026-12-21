@@ -220,6 +220,41 @@ describe('openmrs-backend-dependencies', () => {
       expect(fhir2Dep?.requiredVersion).toBe('^1.0.0');
     });
 
+    it('should check installed optional dependencies of a module without required ones', async () => {
+      mockOpenmrsFetch.mockResolvedValue({
+        data: {
+          results: [{ uuid: 'fhir2', version: '1.5.0' }],
+          links: [],
+        },
+      } as any);
+
+      mockIsVersionSatisfied.mockReturnValue(false);
+
+      window.installedModules = [
+        [
+          '@openmrs/esm-test-app',
+          {
+            optionalBackendDependencies: {
+              fhir2: '^2.0.0',
+              'optional-missing': '^1.0.0',
+            },
+          },
+        ],
+      ];
+
+      const result = await checkModules();
+
+      expect(result[0].dependencies).toEqual([
+        {
+          name: 'fhir2',
+          requiredVersion: '^2.0.0',
+          installedVersion: '1.5.0',
+          type: 'version-mismatch',
+        },
+      ]);
+      expect(hasInvalidDependencies(result)).toBe(true);
+    });
+
     it('should cache results across multiple calls', async () => {
       mockOpenmrsFetch.mockResolvedValue({
         data: {

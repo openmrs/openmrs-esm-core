@@ -159,10 +159,6 @@ function getInstalledAndRequiredBackendModules(
   optionalBackendModules: Record<string, string> | undefined,
   installedBackendModules: Array<BackendModule>,
 ): Array<BackendModule> {
-  if (!requiredBackendModules) {
-    return [];
-  }
-
   const declaredBackendModules = { ...optionalBackendModules, ...requiredBackendModules };
 
   const requiredModules = Object.keys(declaredBackendModules).map((key) => ({
