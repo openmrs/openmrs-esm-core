@@ -82,7 +82,7 @@ jobs:
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
 
   # The generated docs are committed to main because the O3 docs site reads
   # them from there. The main ruleset requires PRs, so this push relies on the
@@ -127,7 +127,7 @@ jobs:
       - name: Mint app token
         if: steps.docs.outputs.changed == 'true'
         id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ secrets.OMRS_PR_BOT_CLIENT_ID }}
           private-key: ${{ secrets.OMRS_PR_BOT_PRIVATE_KEY }}
