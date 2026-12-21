@@ -293,6 +293,110 @@ describe('ExtensionSlot, Extension, and useExtensionSlotMeta', () => {
     expect(within(screen.getByTestId('Hindi')).getByRole('heading')).toHaveTextContent('hi');
   });
 
+  describe('fallback when the attached extensions render nothing', () => {
+    const FallbackApp = openmrsComponentDecorator({
+      moduleName: 'esm-languages-app',
+      featureName: 'Languages',
+      disableTranslations: true,
+    })(() => <ExtensionSlot name="Box" fallback={<div>Nothing here</div>} />);
+
+    it('renders the fallback when every attached extension renders null', async () => {
+      registerSimpleExtension('Empty1', 'esm-languages-app', () => null);
+      registerSimpleExtension('Empty2', 'esm-languages-app', () => null);
+      attach('Box', 'Empty1');
+      attach('Box', 'Empty2');
+
+      render(<FallbackApp />);
+
+      expect(await screen.findByText('Nothing here')).toBeInTheDocument();
+    });
+
+    it('does not render the fallback when at least one extension renders something', async () => {
+      registerSimpleExtension('Empty', 'esm-languages-app', () => null);
+      registerSimpleExtension('Full', 'esm-languages-app');
+      attach('Box', 'Empty');
+      attach('Box', 'Full');
+
+      render(<FallbackApp />);
+
+      expect(await screen.findByText('Full')).toBeInTheDocument();
+      // let any late report land before asserting the absence
+      await act(async () => {});
+      expect(screen.queryByText('Nothing here')).not.toBeInTheDocument();
+    });
+
+    it('does not render the fallback while an extension is still loading', async () => {
+      let finishLoading!: () => void;
+      const loading = new Promise<void>((resolve) => (finishLoading = resolve));
+      const Slow = () => <div>Slow</div>;
+      registerExtension({
+        name: 'Slow',
+        moduleName: 'esm-languages-app',
+        meta: {},
+        load: () =>
+          loading.then(() =>
+            getSyncLifecycle(Slow, {
+              moduleName: 'esm-languages-app',
+              featureName: 'Languages',
+              disableTranslations: true,
+            })().then((lifecycle) => lifecycle),
+          ),
+      });
+      registerSimpleExtension('Empty', 'esm-languages-app', () => null);
+      attach('Box', 'Slow');
+      attach('Box', 'Empty');
+
+      render(<FallbackApp />);
+
+      // the empty extension has answered, but the slow one has not
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(screen.queryByText('Nothing here')).not.toBeInTheDocument();
+
+      await act(async () => finishLoading());
+      expect(await screen.findByText('Slow')).toBeInTheDocument();
+      expect(screen.queryByText('Nothing here')).not.toBeInTheDocument();
+    });
+
+    it('renders the fallback when an extension fails to load', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+      registerExtension({
+        name: 'Broken',
+        moduleName: 'esm-languages-app',
+        meta: {},
+        load: () => Promise.reject(new Error('could not load')),
+      });
+      attach('Box', 'Broken');
+
+      render(<FallbackApp />);
+
+      expect(await screen.findByText('Nothing here')).toBeInTheDocument();
+      consoleError.mockRestore();
+    });
+
+    it('follows an extension as it starts and stops rendering', async () => {
+      let setShown!: (shown: boolean) => void;
+      const Toggling = () => {
+        const [shown, set] = React.useState(false);
+        setShown = set;
+        return shown ? <div>Now showing</div> : null;
+      };
+      registerSimpleExtension('Toggling', 'esm-languages-app', Toggling);
+      attach('Box', 'Toggling');
+
+      render(<FallbackApp />);
+      expect(await screen.findByText('Nothing here')).toBeInTheDocument();
+
+      act(() => setShown(true));
+      await waitFor(() => expect(screen.getByText('Now showing')).toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByText('Nothing here')).not.toBeInTheDocument());
+
+      act(() => setShown(false));
+      expect(await screen.findByText('Nothing here')).toBeInTheDocument();
+    });
+  });
+
   it('Extension Slot renders the fallback only when it has no extensions', async () => {
     registerSimpleExtension('Urdu', 'esm-languages-app');
 

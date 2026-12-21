@@ -3,6 +3,7 @@ import { renderExtension } from '@openmrs/esm-extensions';
 import React, { useCallback, useContext, useEffect, useRef } from 'react';
 import { type Parcel } from 'single-spa';
 import { ComponentContext } from '.';
+import { ExtensionSlotContext } from './ExtensionSlotContext';
 
 export type ExtensionProps = React.HTMLAttributes<HTMLDivElement> & {
   state?: Record<string, unknown>;
@@ -19,11 +20,61 @@ export type ExtensionProps = React.HTMLAttributes<HTMLDivElement> & {
  */
 export const Extension: React.FC<ExtensionProps> = ({ state, children, ...divProps }) => {
   const { extension } = useContext(ComponentContext);
+  const slot = useContext(ExtensionSlotContext);
   const parcel = useRef<Parcel | null>(null);
   const updatePromise = useRef<Promise<void>>(Promise.resolve());
   const isUnmounted = useRef(false);
   const isRendering = useRef(false);
   const latestState = useRef(state);
+  const stopObserving = useRef<(() => void) | null>(null);
+  const extensionId = extension?.extensionId;
+
+  // `true`: mounted and rendered something.
+  // `false`: mounted but rendered nothing, or failed to load or mount
+  // `undefined`: no answer, because it is still loading or mounting, or it has unmounted.
+  const reportHasContent = useCallback(
+    (hasContent: boolean | undefined) => {
+      if (extensionId) {
+        slot?.reportHasContent(extensionId, hasContent);
+      }
+    },
+    [slot, extensionId],
+  );
+
+  // Tells the slot whether this extension has rendered anything, and keeps telling it as that
+  // changes. An extension that renders `null` leaves its container empty, and that is the only
+  // thing the framework can see of it. Called once the parcel has mounted, so that an extension
+  // that is still loading is not mistaken for one that has nothing to show.
+  const observeContent = useCallback(
+    (target: Parcel | null, node: HTMLDivElement) => {
+      const report = () => reportHasContent(node.childNodes.length > 0);
+      const observer = new MutationObserver(report);
+
+      stopObserving.current?.();
+      stopObserving.current = () => observer.disconnect();
+
+      if (!target) {
+        // The extension failed to load or render, so there is nothing to wait for.
+        reportHasContent(false);
+        return;
+      }
+
+      target.mountPromise.then(
+        () => {
+          if (!isUnmounted.current) {
+            observer.observe(node, { childList: true });
+            report();
+          }
+        },
+        () => {
+          if (!isUnmounted.current) {
+            reportHasContent(false);
+          }
+        },
+      );
+    },
+    [reportHasContent],
+  );
 
   // Takes the parcel to tear down rather than reading `parcel.current`, which can be reassigned
   // between scheduling this and running it.
@@ -77,53 +128,58 @@ export const Extension: React.FC<ExtensionProps> = ({ state, children, ...divPro
       });
   }, []);
 
-  const ref = useCallback((node: HTMLDivElement | null) => {
-    // React detaches a ref by calling it with null. If we render something in response to this,
-    // React ignores it and we're left tracking a parcel with no visible DOM, so skip conditions
-    // we can't handle.
-    if (
-      !node ||
-      parcel.current ||
-      isRendering.current ||
-      !extension?.extensionSlotName ||
-      !extension.extensionSlotModuleName
-    ) {
-      return;
-    }
+  const ref = useCallback(
+    (node: HTMLDivElement | null) => {
+      // React detaches a ref by calling it with null. If we render something in response to this,
+      // React ignores it and we're left tracking a parcel with no visible DOM, so skip conditions
+      // we can't handle.
+      if (
+        !node ||
+        parcel.current ||
+        isRendering.current ||
+        !extension?.extensionSlotName ||
+        !extension.extensionSlotModuleName
+      ) {
+        return;
+      }
 
-    isRendering.current = true;
+      isRendering.current = true;
 
-    renderExtension(
-      node,
-      extension.extensionSlotName,
-      extension.extensionSlotModuleName,
-      extension.extensionId,
-      undefined,
-      state,
-    ).then(
-      (newParcel: Parcel | null) => {
-        isRendering.current = false;
-        parcel.current = newParcel;
+      renderExtension(
+        node,
+        extension.extensionSlotName,
+        extension.extensionSlotModuleName,
+        extension.extensionId,
+        undefined,
+        state,
+      ).then(
+        (newParcel: Parcel | null) => {
+          isRendering.current = false;
+          parcel.current = newParcel;
+          observeContent(newParcel, node);
 
-        // Loading an extension's bundle can outlast the component that asked for it: the cleanup
-        // effect has already run and saw no parcel, so teardown has to happen here instead, or the
-        // parcel mounts into a detached node and its rendering record outlives the page.
-        if (isUnmounted.current) {
-          unmountParcel(newParcel);
-          return;
-        }
+          // Loading an extension's bundle can outlast the component that asked for it: the cleanup
+          // effect has already run and saw no parcel, so teardown has to happen here instead, or the
+          // parcel mounts into a detached node and its rendering record outlives the page.
+          if (isUnmounted.current) {
+            unmountParcel(newParcel);
+            return;
+          }
 
-        // Ensure we update the state of the parcel to the latest version we've received
-        if (newParcel && latestState.current !== state) {
-          applyUpdate(newParcel, latestState.current);
-        }
-      },
-      // Cleared so a later reattach can try again; `renderExtension` reports its own failures.
-      () => {
-        isRendering.current = false;
-      },
-    );
-  }, []);
+          // Ensure we update the state of the parcel to the latest version we've received
+          if (newParcel && latestState.current !== state) {
+            applyUpdate(newParcel, latestState.current);
+          }
+        },
+        // Cleared so a later reattach can try again; `renderExtension` reports its own failures.
+        () => {
+          isRendering.current = false;
+          reportHasContent(false);
+        },
+      );
+    },
+    [observeContent, reportHasContent],
+  );
 
   useEffect(() => {
     // Reset on every run, not just the first: StrictMode mounts, tears down and mounts again, so
@@ -132,9 +188,14 @@ export const Extension: React.FC<ExtensionProps> = ({ state, children, ...divPro
 
     return () => {
       isUnmounted.current = true;
+      stopObserving.current?.();
+      stopObserving.current = null;
       unmountParcel(parcel.current);
     };
   }, []);
+
+  // Withdraws this extension's answer when it unmounts, so the slot goes back to waiting for it.
+  useEffect(() => () => reportHasContent(undefined), [reportHasContent]);
 
   useEffect(() => {
     // Recorded before the parcel is checked, so that a state that arrives before there is a parcel
