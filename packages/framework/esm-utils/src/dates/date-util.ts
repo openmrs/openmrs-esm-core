@@ -28,6 +28,13 @@ const isoFormat = 'YYYY-MM-DDTHH:mm:ss.SSSZZ';
 
 const isoCalendarDate = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/;
 
+function isValidCalendarDate(year: number, month = 1, day = 1): boolean {
+  // Check for calendar overflow in UTC. setUTCFullYear also preserves years below 100.
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
 /**
  * Parses ISO calendar dates independently of the display locale, preserving missing fields.
  * Invalid ISO dates must not fall back to a parser that may reinterpret or normalize them.
@@ -42,10 +49,7 @@ function parseDateString(dateString: string, locale: string): ReturnType<typeof 
   const month = match[2] === undefined ? undefined : Number(match[2]);
   const day = match[3] === undefined ? undefined : Number(match[3]);
 
-  // Check for calendar overflow in UTC. setUTCFullYear also preserves years below 100.
-  const date = new Date(0);
-  date.setUTCFullYear(year, (month ?? 1) - 1, day ?? 1);
-  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== (month ?? 1) - 1 || date.getUTCDate() !== (day ?? 1)) {
+  if (!isValidCalendarDate(year, month, day)) {
     return { invalid: `Invalid ISO calendar date '${dateString}'` };
   }
 
@@ -63,18 +67,9 @@ export function isOmrsDateStrict(omrsPayloadString: string): boolean {
   }
   omrsPayloadString = omrsPayloadString.trim();
 
-  // 11th character will always be T
-  if (omrsPayloadString[10] !== 'T') {
-    return false;
-  }
-
-  // checking time format
-  if (omrsPayloadString[13] !== ':' || omrsPayloadString[16] !== ':' || omrsPayloadString[19] !== '.') {
-    return false;
-  }
-
-  // checking UTC offset format
-  if (!(omrsPayloadString[23] === '+' || omrsPayloadString[23] === '-')) {
+  // Check the written date before parsing the offset can move it to another day.
+  const match = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{4}$/.exec(omrsPayloadString);
+  if (!match || !isValidCalendarDate(Number(match[1]), Number(match[2]), Number(match[3]))) {
     return false;
   }
 

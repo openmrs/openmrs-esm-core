@@ -132,6 +132,20 @@ describe('Openmrs Dates', () => {
     expect(isOmrsDateStrict(undefined as any)).toEqual(false);
   });
 
+  it.each(['2023-02-29T12:00:00.000+0000', '2024-04-31T23:30:00.000-0400'])(
+    'rejects an overflowing calendar date instead of rolling %s into the next month',
+    (input) => {
+      expect(isOmrsDateStrict(input)).toBe(false);
+      expect(toDateObjectStrict(input)).toBeNull();
+    },
+  );
+
+  it('checks the leap day in the supplied offset before converting to UTC', () => {
+    const input = '2024-02-29T23:30:00.000-0400';
+    expect(isOmrsDateStrict(input)).toBe(true);
+    expect(toDateObjectStrict(input)?.toISOString()).toBe('2024-03-01T03:30:00.000Z');
+  });
+
   it('converts omrs date string version to js Date object', () => {
     expect(toDateObjectStrict('2018-03-19T00:00:00.000+0300')?.toUTCString()).toEqual('Sun, 18 Mar 2018 21:00:00 GMT');
     expect(toDateObjectStrict('2018-03-19')).toEqual(null);
