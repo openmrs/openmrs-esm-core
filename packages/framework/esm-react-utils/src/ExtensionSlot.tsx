@@ -1,8 +1,9 @@
 /** @module @category Extension */
-import React, { useRef, useMemo, useEffect } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { updateInternalExtensionStore, type AssignedExtension } from '@openmrs/esm-extensions';
 import { ComponentContext } from './ComponentContext';
 import { Extension } from './Extension';
+import { ExtensionSlotContext } from './ExtensionSlotContext';
 import { useExtensionSlot } from './useExtensionSlot';
 
 export interface ExtensionSlotBaseProps {
@@ -26,8 +27,15 @@ export interface ExtensionSlotBaseProps {
    */
   state?: Record<string | symbol | number, unknown>;
   /**
-   * Content to render when there are no extensions to render in this slot
-   *   (after `select` has been applied).
+   * Content to render when there is nothing to show in this slot: either no extensions are
+   *   attached to it (after `select` has been applied), or every attached extension has loaded
+   *   and rendered nothing. Nothing is shown until every extension has loaded, so the fallback
+   *   does not flash while the slot is still filling in.
+   *
+   *   An extension that is still fetching data should render a loading indicator rather than
+   *   `null`, since `null` is taken to mean it has nothing to show. Extensions that are placed
+   *   by custom `children` that do not render an `<Extension />` are never counted, so the
+   *   fallback is not shown for them.
    */
   fallback?: React.ReactNode;
 }
@@ -101,6 +109,29 @@ export function ExtensionSlot({
 
   const extensionsToRender = useMemo(() => select(extensions), [select, extensions]);
 
+  // Whether each extension has rendered anything, keyed by extension id. An id is absent until the
+  // extension has loaded and mounted.
+  const [hasContentById, setHasContentById] = useState<Record<string, boolean>>({});
+  const slotContext = useMemo(
+    () => ({
+      reportHasContent: (extensionId: string, hasContent: boolean | undefined) =>
+        setHasContentById((previous) => {
+          if (previous[extensionId] === hasContent) {
+            return previous;
+          }
+
+          const { [extensionId]: _, ...rest } = previous;
+          return hasContent === undefined ? rest : { ...rest, [extensionId]: hasContent };
+        }),
+    }),
+    [],
+  );
+
+  const showFallback =
+    !extensionsToRender?.length ||
+    (extensionsToRender.every((extension) => hasContentById[extension.id] !== undefined) &&
+      !extensionsToRender.some((extension) => hasContentById[extension.id]));
+
   const extensionsFromChildrenFunction = useMemo(() => {
     if (typeof children == 'function' && !React.isValidElement(children)) {
       return extensionsToRender.map((extension) => children(extension, state));
@@ -115,27 +146,29 @@ export function ExtensionSlot({
       style={{ ...style, position: 'relative' }}
       {...divProps}
     >
-      {name && !extensionsToRender?.length && fallback}
-      {name &&
-        extensionsToRender?.map((extension, i) => (
-          <ComponentContext.Provider
-            key={extension.id}
-            value={{
-              moduleName: extensionSlotModuleName, // moduleName is not used by the receiving Extension
-              featureName: '', // featureName is not used by the receiving Extension
-              extension: {
-                extensionId: extension.id,
-                extensionSlotName: name,
-                extensionSlotModuleName,
-                extensionMeta: extension.meta,
-              },
-            }}
-          >
-            {extensionsFromChildrenFunction?.[i] ?? (typeof children !== 'function' ? children : null) ?? (
-              <Extension state={state} />
-            )}
-          </ComponentContext.Provider>
-        ))}
+      <ExtensionSlotContext.Provider value={slotContext}>
+        {name && showFallback && fallback}
+        {name &&
+          extensionsToRender?.map((extension, i) => (
+            <ComponentContext.Provider
+              key={extension.id}
+              value={{
+                moduleName: extensionSlotModuleName, // moduleName is not used by the receiving Extension
+                featureName: '', // featureName is not used by the receiving Extension
+                extension: {
+                  extensionId: extension.id,
+                  extensionSlotName: name,
+                  extensionSlotModuleName,
+                  extensionMeta: extension.meta,
+                },
+              }}
+            >
+              {extensionsFromChildrenFunction?.[i] ?? (typeof children !== 'function' ? children : null) ?? (
+                <Extension state={state} />
+              )}
+            </ComponentContext.Provider>
+          ))}
+      </ExtensionSlotContext.Provider>
     </div>
   );
 }
