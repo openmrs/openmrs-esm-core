@@ -156,7 +156,6 @@ export const Extension: React.FC<ExtensionProps> = ({ state, children, ...divPro
         (newParcel: Parcel | null) => {
           isRendering.current = false;
           parcel.current = newParcel;
-          observeContent(newParcel, node);
 
           // Loading an extension's bundle can outlast the component that asked for it: the cleanup
           // effect has already run and saw no parcel, so teardown has to happen here instead, or the
@@ -166,6 +165,10 @@ export const Extension: React.FC<ExtensionProps> = ({ state, children, ...divPro
             return;
           }
 
+          // Only after the unmounted check: an extension that has been replaced must not report, or
+          // it would overwrite the answer of the instance that replaced it.
+          observeContent(newParcel, node);
+
           // Ensure we update the state of the parcel to the latest version we've received
           if (newParcel && latestState.current !== state) {
             applyUpdate(newParcel, latestState.current);
@@ -174,7 +177,12 @@ export const Extension: React.FC<ExtensionProps> = ({ state, children, ...divPro
         // Cleared so a later reattach can try again; `renderExtension` reports its own failures.
         () => {
           isRendering.current = false;
-          reportHasContent(false);
+
+          // A load that fails after this extension unmounted belongs to a replaced instance, whose
+          // answer must not overwrite that of the instance now in its place.
+          if (!isUnmounted.current) {
+            reportHasContent(false);
+          }
         },
       );
     },
