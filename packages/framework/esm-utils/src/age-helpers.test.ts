@@ -100,6 +100,19 @@ describe('Age Helper', () => {
   ])("should produce '$expectedOutput' for person $label", ({ birthDate, expectedOutput }) => {
     expect(age(birthDate, now)).toBe(expectedOutput);
   });
+
+  it.each([
+    { birthDate: '2024-01-31', currentDate: '2025-02-28', expectedOutput: '13 mths' },
+    { birthDate: '2024-01-31', currentDate: '2025-03-01', expectedOutput: '13 mths, 1 day' },
+    { birthDate: '2020-02-29', currentDate: '2021-02-28', expectedOutput: '12 mths' },
+    { birthDate: '2020-02-29', currentDate: '2024-02-28', expectedOutput: '3 yrs, 11 mths' },
+    { birthDate: '2020-01-31', currentDate: '2023-02-28', expectedOutput: '3 yrs, 1 mth' },
+  ])(
+    'should produce $expectedOutput on $currentDate for a person born on $birthDate, at the end of a month',
+    ({ birthDate, currentDate, expectedOutput }) => {
+      expect(age(birthDate, currentDate)).toBe(expectedOutput);
+    },
+  );
 });
 
 describe('ageAsDuration', () => {
@@ -176,5 +189,19 @@ describe('ageAsDuration', () => {
 
   it('returns null for an invalid string', () => {
     expect(ageAsDuration('not a date', now)).toBeNull();
+  });
+
+  // Whole months are counted forward from the birth date. Counting them back from the current
+  // date gave negative days, which Intl.DurationFormat rejects with a RangeError, or 12 months.
+  it.each([
+    { birthDate: '2024-01-31', currentDate: '2025-02-28', expected: { months: 13, days: 0 } },
+    { birthDate: '2024-01-30', currentDate: '2025-02-28', expected: { months: 13, days: 0 } },
+    { birthDate: '2024-01-31', currentDate: '2025-03-01', expected: { months: 13, days: 1 } },
+    { birthDate: '2024-08-31', currentDate: '2025-09-30', expected: { months: 13, days: 0 } },
+    { birthDate: '2020-02-29', currentDate: '2021-02-28', expected: { months: 12, days: 0 } },
+    { birthDate: '2020-02-29', currentDate: '2024-02-28', expected: { years: 3, months: 11 } },
+    { birthDate: '2020-01-31', currentDate: '2023-02-28', expected: { years: 3, months: 1 } },
+  ])('returns $expected on $currentDate for a person born on $birthDate', ({ birthDate, currentDate, expected }) => {
+    expect(ageAsDuration(birthDate, currentDate)).toEqual(expected);
   });
 });

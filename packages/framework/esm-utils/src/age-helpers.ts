@@ -49,13 +49,16 @@ export function ageAsDuration(
     duration['weeks'] = weekDiff;
     duration['days'] = remainderDayDiff;
   } else if (yearDiff < 2) {
-    const remainderDayDiff = to.subtract(monthDiff, 'months').diff(from, 'days');
+    // Count the days from the birth date plus the whole months. Going back the whole months from
+    // `to` instead can land before the birth date at the end of a month: 31 Jan 2024 plus 13 months
+    // is 28 Feb 2025, but 28 Feb 2025 minus 13 months is 28 Jan 2024, which gave -3 days.
+    const remainderDayDiff = to.diff(from.add(monthDiff, 'months'), 'days');
     duration['months'] = monthDiff;
     duration['days'] = remainderDayDiff;
   } else if (yearDiff < 18) {
-    const remainderMonthDiff = to.subtract(yearDiff, 'year').diff(from, 'months');
+    // yearDiff is monthDiff divided by 12 and rounded down, so the months left over are the rest.
     duration['years'] = yearDiff;
-    duration['months'] = remainderMonthDiff;
+    duration['months'] = monthDiff - yearDiff * 12;
   } else {
     duration['years'] = yearDiff;
   }
