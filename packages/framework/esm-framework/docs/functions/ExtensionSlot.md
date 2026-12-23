@@ -4,7 +4,7 @@
 
 > **ExtensionSlot**(`__namedParameters`): `Element`
 
-Defined in: [packages/framework/esm-react-utils/src/ExtensionSlot.tsx:70](https://github.com/openmrs/openmrs-esm-core/blob/main/packages/framework/esm-react-utils/src/ExtensionSlot.tsx#L70)
+Defined in: [packages/framework/esm-react-utils/src/ExtensionSlot.tsx:82](https://github.com/openmrs/openmrs-esm-core/blob/main/packages/framework/esm-react-utils/src/ExtensionSlot.tsx#L82)
 
 An [extension slot](https://o3-docs.openmrs.org/en-US/docs/extension-system).
 A place with a name. Extensions that get connected to that name
@@ -30,6 +30,12 @@ Passing a react node as children
     <Extension />
   </div>
 </ExtensionSlot>
+```
+
+Rendering a fallback when no extensions are connected
+
+```tsx
+<ExtensionSlot name="Foo" fallback={<DefaultFoo />} />
 ```
 
 Passing a function as children
