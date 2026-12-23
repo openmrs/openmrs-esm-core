@@ -4,14 +4,13 @@ import { restBaseUrl } from '@openmrs/esm-api';
 type PageLocation = Pick<URL, 'origin' | 'protocol' | 'hostname' | 'port'>;
 
 // The path the server writes for a complex obs value: <openmrsBase>/ws/rest/v1/obs/<uuid>/value.
+// The uuid is one path segment of at most 38 characters (the column's size), not necessarily the standard
+// hex format, because migrated or synced data can carry other uuids.
 function isPhotoValuePath(pathname: string, page: PageLocation): boolean {
   // openmrsBase may be a path or a full URL, so only its path is compared. The origin is checked separately.
   const basePath = new URL(window.openmrsBase, page.origin).pathname.replace(/\/+$/, '');
   const obsPath = `${basePath}${restBaseUrl}/obs/`;
-  return (
-    pathname.startsWith(obsPath) &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/value$/i.test(pathname.slice(obsPath.length))
-  );
+  return pathname.startsWith(obsPath) && /^[\w-]{1,38}\/value$/.test(pathname.slice(obsPath.length));
 }
 
 function isThisServer(url: URL, page: PageLocation): boolean {
