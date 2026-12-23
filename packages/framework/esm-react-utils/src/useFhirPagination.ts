@@ -50,7 +50,8 @@ export function getFhirServerPaginationHandlers<T>(): FhirServerPaginationHandle
       return uri ? toApiOrigin(uri) : null;
     },
     getTotalCount: (response) => response?.total ?? Number.NaN,
-    getCurrentPageSize: (response) => response?.entry?.length ?? Number.NaN,
-    getData: (response) => response?.entry?.map((entry) => entry.resource) as T[],
+    // FHIR omits `entry` when a search matches nothing, so a loaded bundle without it is an empty page.
+    getCurrentPageSize: (response) => (response ? (response.entry?.length ?? 0) : Number.NaN),
+    getData: (response) => (response ? (response.entry ?? []).map((entry) => entry.resource as T) : undefined),
   };
 }
