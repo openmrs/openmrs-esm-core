@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { sameOriginPhotoUrl } from './patient-photo';
+import { sameOriginPhotoUrl } from './photo-url';
 
 const origin = window.location.origin;
 const obsUuid = '1c5e4b1e-2b0e-4f4e-9d1a-3f6a7b8c9d0e';
@@ -13,6 +13,7 @@ describe('sameOriginPhotoUrl', () => {
     ['a query string, dropped', `${valuePath}?view=thumbnail`],
     ['a fragment, dropped', `${valuePath}#top`],
     ['an upper-case obs uuid', valuePath.replace(obsUuid, obsUuid.toUpperCase())],
+    ['an obs uuid that is not in the standard format', '/openmrs/ws/rest/v1/obs/LEGACY_obs-42/value'],
   ])('keeps %s, on this origin', (_label, link) => {
     const url = sameOriginPhotoUrl(link);
     expect(url).toBe(`${origin}${new URL(link, origin).pathname}`);
@@ -52,7 +53,9 @@ describe('sameOriginPhotoUrl', () => {
     ['more path after the value', `${valuePath}/extra`],
     ['dot segments out of the value path', `${valuePath}/../../../../logout`],
     ['encoded dot segments', `${valuePath}/%2e%2e/%2e%2e/%2e%2e/%2e%2e/logout`],
-    ['an obs id that is not a uuid', '/openmrs/ws/rest/v1/obs/42/value'],
+    ['an obs id longer than 38 characters', `/openmrs/ws/rest/v1/obs/${'a'.repeat(39)}/value`],
+    ['an encoded slash in the obs id', '/openmrs/ws/rest/v1/obs/a%2Fb/value'],
+    ['a dot in the obs id', '/openmrs/ws/rest/v1/obs/a.b/value'],
     ['another webapp', `/other/ws/rest/v1/obs/${obsUuid}/value`],
     ['a doubled slash after this origin', `${origin}//evil.example${valuePath}`],
     ['an encoded protocol-relative path', `%2F%2Fevil.example${valuePath}`],
@@ -69,6 +72,18 @@ describe('sameOriginPhotoUrl', () => {
     it('still matches the value path the server writes', () => {
       window.openmrsBase = '/openmrs/';
       expect(sameOriginPhotoUrl(valuePath)).toBe(`${origin}${valuePath}`);
+    });
+  });
+
+  describe('when openmrsBase is a full URL', () => {
+    const openmrsBase = window.openmrsBase;
+    afterEach(() => {
+      window.openmrsBase = openmrsBase;
+    });
+
+    it('matches the value path on this origin', () => {
+      window.openmrsBase = `${origin}/openmrs`;
+      expect(sameOriginPhotoUrl(`${origin}${valuePath}`)).toBe(`${origin}${valuePath}`);
     });
   });
 

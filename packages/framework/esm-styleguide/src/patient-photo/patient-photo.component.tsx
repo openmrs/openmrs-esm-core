@@ -4,6 +4,7 @@ import GeoPattern from 'geopattern';
 import { SkeletonIcon } from '@carbon/react';
 import { getCoreTranslation } from '@openmrs/esm-translations';
 import { usePatientPhoto } from './usePatientPhoto';
+import { sameOriginPhotoUrl } from './photo-url';
 import PlaceholderIcon from './placeholder-icon.component';
 import styles from './patient-photo.module.scss';
 
@@ -30,17 +31,17 @@ export function PatientPhoto({ patientUuid, patientName, alt }: PatientPhotoProp
   const [validImageSrc, setValidImageSrc] = useState<string | null>(null);
   const [isValidating, setIsValidating] = useState(false);
   const pattern = useMemo(() => GeoPattern.generate(patientUuid), [patientUuid]);
+  // Null for a link that must not be loaded, which is then treated like having no photo.
+  const photoUrl = sameOriginPhotoUrl(photo?.imageSrc);
 
   useEffect(() => {
-    if (photo?.imageSrc) {
-      const imageSrc = new URL(photo.imageSrc, window.location.origin).pathname;
-
+    if (photoUrl) {
       setIsValidating(true);
       let cancelled = false;
       const img = new Image();
       img.onload = () => {
         if (!cancelled) {
-          setValidImageSrc(imageSrc);
+          setValidImageSrc(photoUrl);
           setIsValidating(false);
         }
       };
@@ -50,7 +51,7 @@ export function PatientPhoto({ patientUuid, patientName, alt }: PatientPhotoProp
           setIsValidating(false);
         }
       };
-      img.src = imageSrc;
+      img.src = photoUrl;
 
       return () => {
         cancelled = true;
@@ -59,23 +60,23 @@ export function PatientPhoto({ patientUuid, patientName, alt }: PatientPhotoProp
       setValidImageSrc(null);
       setIsValidating(false);
     }
-  }, [photo?.imageSrc]);
+  }, [photoUrl]);
 
   const altText = useMemo(() => {
     if (alt) {
       return alt;
     }
 
-    return validImageSrc
+    return photoUrl && validImageSrc
       ? getCoreTranslation('patientPhotoAlt', 'Profile photo of {{patientName}}', { patientName })
       : getCoreTranslation('patientAvatarAlt', 'Avatar for {{patientName}}', { patientName });
-  }, [alt, validImageSrc, patientName]);
+  }, [alt, photoUrl, validImageSrc, patientName]);
 
   if (isLoading || isValidating) {
     return <SkeletonIcon className={styles.skeleton} data-testid="skeleton-icon" />;
   }
 
-  if (photo?.imageSrc && !validImageSrc) {
+  if (photoUrl && !validImageSrc) {
     return (
       <PlaceholderIcon
         aria-label={getCoreTranslation('patientPhotoPlaceholder', 'Photo placeholder for {{patientName}}', {
@@ -85,7 +86,7 @@ export function PatientPhoto({ patientUuid, patientName, alt }: PatientPhotoProp
     );
   }
 
-  if (validImageSrc) {
+  if (photoUrl && validImageSrc) {
     return (
       <div aria-label={altText}>
         <img className={styles.avatar} src={validImageSrc} alt={altText} title={patientName} />

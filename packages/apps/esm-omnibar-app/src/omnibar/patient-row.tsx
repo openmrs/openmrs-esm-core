@@ -19,8 +19,8 @@ import styles from './patient-row.scss';
 /**
  * A patient laid out as the patient search app's compact result does it: PatientPhoto's avatar, then
  * PatientBannerPatientInfo's name, gender, age, birthdate and identifiers. Both are redrawn here.
- * PatientPhoto loads an image from a path the server supplies, which a crafted path can send to
- * another site; the photo here comes only from this origin (see patient-photo.ts). PatientBannerPatientInfo
+ * PatientPhoto is not reused because the avatar here is smaller, lazy and looked up once per patient;
+ * both check the photo link with sameOriginPhotoUrl. PatientBannerPatientInfo
  * mounts two extension slots, which would put other apps' extensions inside every option. The avatar and
  * icons are decoration, since the text names the patient.
  */
