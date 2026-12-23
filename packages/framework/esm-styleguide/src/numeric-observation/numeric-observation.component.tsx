@@ -126,7 +126,7 @@ export const NumericObservation: React.FC<NumericObservationProps> = ({
           </span>
           {flaggedAbnormal && (
             <span
-              className={styles[interpretation.replace('_', '-')]}
+              className={styles[interpretation.replaceAll('_', '-')]}
               title={getCoreTranslation('abnormalValue', 'Abnormal value')}
             />
           )}

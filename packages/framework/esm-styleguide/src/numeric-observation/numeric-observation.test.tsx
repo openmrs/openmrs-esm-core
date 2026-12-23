@@ -193,7 +193,7 @@ describe('NumericObservation', () => {
       expect(screen.getByText('BP')).toBeInTheDocument();
       const abnormalElement = screen.getByTitle('Abnormal value');
       expect(abnormalElement).toBeInTheDocument();
-      expect(abnormalElement).toHaveClass('_off-scale_low_77e78c');
+      expect(abnormalElement).toHaveClass('_off-scale-low_77e78c');
     });
 
     it('displays correct arrow indicator for off-scale-high interpretation', () => {
@@ -215,7 +215,7 @@ describe('NumericObservation', () => {
       expect(screen.getByText('BP')).toBeInTheDocument();
       const abnormalElement = screen.getByTitle('Abnormal value');
       expect(abnormalElement).toBeInTheDocument();
-      expect(abnormalElement).toHaveClass('_off-scale_high_77e78c');
+      expect(abnormalElement).toHaveClass('_off-scale-high_77e78c');
     });
 
     it('does not display arrow indicator for normal interpretation', () => {
