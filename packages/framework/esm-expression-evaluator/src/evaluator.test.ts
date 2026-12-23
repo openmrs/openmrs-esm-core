@@ -270,6 +270,60 @@ describe('OpenMRS Expression Evaluator', () => {
     expect(evaluate('[1, 2, 3].find(v => v === 3)')).toBe(3);
   });
 
+  it('should keep arrow function parameters inside the arrow function', () => {
+    const variables = { x: 'outer', a: [1, 2, 3], b: [2, 3] };
+
+    expect(evaluate('a.map(x => x + 1).length + x', variables)).toBe('3outer');
+    expect(evaluateAsBoolean('a.some(x => x === 2) && x === "outer"', variables)).toBe(true);
+    // a parameter that is not a variable outside of the arrow function stays undefined there
+    expect(evaluateAsBoolean('a.some(v => v === 2) && v === undefined', variables)).toBe(true);
+    expect(variables.x).toBe('outer');
+  });
+
+  it('should restore the outer parameter after a nested arrow function with the same parameter name', () => {
+    const variables = { a: [1, 2, 3], b: [2, 3] };
+
+    expect(evaluate('a.map(x => b.map(x => x * 2).length + x).join()', variables)).toBe('3,4,5');
+    expect(evaluate('a.filter(x => b.some(x => x === 3) && x === 1).length', variables)).toBe(1);
+    expect(evaluate('((x) => (x => x)("deep") + x)("mid")')).toBe('deepmid');
+  });
+
+  it('should give each call of an arrow function its own parameters', () => {
+    expect(evaluate('a.map(x => (y) => x * y).map(f => f(10)).join()', { a: [1, 2, 3] })).toBe('10,20,30');
+  });
+
+  it('should pass every argument to an arrow function', () => {
+    const variables = {
+      x: 'outer',
+      list: [1, undefined] as Array<any>,
+      visits: [{ id: 1, stop: undefined }, { id: 2 }],
+    };
+
+    expect(evaluate('list.map(x => x === undefined).join()', variables)).toBe('false,true');
+    expect(evaluate('list.map(v => v ?? "none").join()', variables)).toBe('1,none');
+    // an object is passed on also if one of its properties is undefined
+    expect(evaluate('visits.map(v => v.id).join()', variables)).toBe('1,2');
+    expect(evaluateAsBoolean('visits.some(v => !v.stop)', variables)).toBe(true);
+  });
+
+  it('should pass circular objects to an arrow function', () => {
+    const visit: Record<string, any> = { id: 1 };
+    visit.encounter = { visit };
+
+    expect(evaluate('visits.map(v => v.encounter.visit.id).join()', { visits: [visit] })).toBe('1');
+  });
+
+  it('should keep arrow function parameters inside the arrow function when evaluating asynchronously', async () => {
+    const variables = { x: 'outer', a: [1, 2, 3], wait: (v: unknown) => Promise.resolve(v) };
+
+    await expect(evaluateAsync('wait(a.map(x => x + 1).length + x)', variables)).resolves.toBe('3outer');
+  });
+
+  it('should name every argument missing in a call of an arrow function', () => {
+    expect(() => evaluate('((p, q) => p)(1)')).toThrow('Required argument(s) q were not provided');
+    expect(() => evaluate('((p, q) => p)()')).toThrow('Required argument(s) p, q were not provided');
+  });
+
   it('should support globals', () => {
     expect(evaluate('NaN')).toBeNaN();
     expect(evaluate('Infinity')).toBe(Infinity);
