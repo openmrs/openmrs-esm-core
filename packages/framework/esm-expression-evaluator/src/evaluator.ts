@@ -517,18 +517,11 @@ function visitArrowFunctionExpression(expression: ArrowExpression, context: Eval
 
   return function (...rest: unknown[]) {
     if (rest.length < params.length) {
-      throw `Required argument(s) ${params.slice(rest.length, -1).join(', ')} were not provided`;
+      throw `Required argument(s) ${params.slice(rest.length).join(', ')} were not provided`;
     }
 
-    const vars = Object.fromEntries(
-      params.reduce((acc: Array<[string, VariablesMap['a']]>, p, idx) => {
-        const val = rest[idx];
-        if (isValidVariableType(val)) {
-          acc.push([p, val]);
-        }
-        return acc;
-      }, []),
-    );
+    // every parameter is bound, even to `undefined`, so that it always hides an outer variable of the same name
+    const vars = Object.fromEntries(params.map((p, idx) => [p, rest[idx] as VariablesMap['a']]));
 
     return visitExpression(expression.body, context.addVariables(vars));
   }.bind(null);
@@ -666,6 +659,7 @@ function visitLiteral(expression: jsep.Literal, context: EvaluationContext) {
 interface EvaluationContext {
   variables: VariablesMap;
   globals: typeof globals | typeof globalsAsync;
+  /** Returns a new context for an inner scope. The context it is called on keeps its own variables. */
   addVariables(vars: VariablesMap): EvaluationContext;
 }
 
@@ -677,19 +671,17 @@ function createAsynchronousContext(variables: VariablesMap): EvaluationContext {
   return createContextInternal(variables, globalsAsync);
 }
 
-function createContextInternal(variables: VariablesMap, globals_: typeof globals | typeof globalsAsync) {
-  const context = {
+function createContextInternal(
+  variables: VariablesMap,
+  globals_: typeof globals | typeof globalsAsync,
+): EvaluationContext {
+  return {
     variables: { ...variables },
     globals: { ...globals_ },
-    addVariables(vars: VariablesMap) {
-      this.variables = { ...this.variables, ...vars };
-      return this;
+    addVariables(vars) {
+      return { ...this, variables: { ...this.variables, ...vars } };
     },
   };
-
-  context.addVariables.bind(context);
-
-  return context;
 }
 
 /**
@@ -804,39 +796,6 @@ function describePropertyName(expression: jsep.Expression, context: EvaluationCo
   } catch {
     return '<computed>';
   }
-}
-
-function isValidVariableType(val: unknown): val is VariablesMap['a'] {
-  if (
-    typeof val === 'string' ||
-    typeof val === 'number' ||
-    typeof val === 'boolean' ||
-    typeof val === 'function' ||
-    val === null ||
-    val instanceof RegExp
-  ) {
-    return true;
-  }
-
-  if (typeof val === 'object') {
-    for (const key of Object.keys(val)) {
-      if (!isValidVariableType(val[key])) {
-        return false;
-      }
-    }
-
-    return true;
-  }
-
-  if (Array.isArray(val)) {
-    for (const item of val) {
-      if (!isValidVariableType(item)) {
-        return false;
-      }
-    }
-  }
-
-  return false;
 }
 
 function getCallTargetName(expression: Expression) {
