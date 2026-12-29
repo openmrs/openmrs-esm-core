@@ -73,6 +73,11 @@
   margin: 0 layout.$spacing-03;
 }
 
+.extensionSlot {
+  @extend .flexRow;
+  gap: layout.$spacing-02;
+}
+
 .identifiers {
   @include type.type-style('body-compact-02');
   color: colors.$gray-70;
