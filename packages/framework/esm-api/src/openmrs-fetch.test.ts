@@ -242,3 +242,73 @@ describe('openmrsFetch', () => {
     expect(mockNavigate).toHaveBeenCalledWith({ to: '${openmrsSpaBase}/login' });
   });
 });
+
+describe('FHIR _summary parameter', () => {
+  const nextPageLink =
+    'https://frontend.example/openmrs/ws/fhir2/R4?_getpages=abc&_getpagesoffset=100&_count=100&_bundletype=searchset';
+
+  beforeEach(() => {
+    mockFetch.mockReturnValue(new Promise(() => {}));
+  });
+
+  it('adds _summary=data to relative FHIR paths', () => {
+    openmrsFetch('/ws/fhir2/R4/Observation?patient=123');
+
+    expect(mockFetch.mock.calls[0][0]).toBe(
+      'https://frontend.example/openmrs/ws/fhir2/R4/Observation?patient=123&_summary=data',
+    );
+  });
+
+  it('adds _summary=data to absolute same-origin next-page links', () => {
+    openmrsFetch(nextPageLink);
+
+    expect(mockFetch.mock.calls[0][0]).toBe(`${nextPageLink}&_summary=data`);
+  });
+
+  it.each(['/ws/fhir2/R4/Observation?_summary=count', `${nextPageLink}&_summary=count`])(
+    'keeps an explicit _summary in %s',
+    (path) => {
+      openmrsFetch(path);
+
+      const requestUrl = new URL(mockFetch.mock.calls[0][0] as string, window.location.href);
+      expect(requestUrl.searchParams.getAll('_summary')).toEqual(['count']);
+    },
+  );
+
+  it.each(['/ws/fhir2/R4/Observation?_elements=code,value', `${nextPageLink}&_elements=code,value`])(
+    'does not add _summary when %s has _elements',
+    (path) => {
+      openmrsFetch(path);
+
+      expect(mockFetch.mock.calls[0][0]).not.toContain('_summary');
+    },
+  );
+
+  it('adds _summary=data to next-page links when openmrsBase has a trailing slash', () => {
+    window.openmrsBase = '/openmrs/';
+
+    openmrsFetch(nextPageLink);
+
+    expect(mockFetch.mock.calls[0][0]).toBe(`${nextPageLink}&_summary=data`);
+  });
+
+  it('adds _summary=data to next-page links with a double slash in the path', () => {
+    const link = 'https://frontend.example/openmrs//ws/fhir2/R4?_getpages=abc';
+
+    openmrsFetch(link);
+
+    expect(mockFetch.mock.calls[0][0]).toBe(`${link}&_summary=data`);
+  });
+
+  it.each([
+    'https://other.example/openmrs/ws/fhir2/R4?_getpages=abc',
+    'https://frontend.example/another/ws/fhir2/R4?_getpages=abc',
+    '/ws/fhir2/R4Observation',
+    '/ws/rest/v1/obs?patient=123',
+    'https://frontend.example/openmrs/ws/rest/v1/obs?patient=123&startIndex=50',
+  ])('does not change non-FHIR URLs: %s', (path) => {
+    openmrsFetch(path);
+
+    expect(mockFetch.mock.calls[0][0]).not.toContain('_summary');
+  });
+});

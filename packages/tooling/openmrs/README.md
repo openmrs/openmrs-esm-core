@@ -24,7 +24,7 @@ On this page:
 
 ## Requirements
 
-Node.js 20.11 or later. We recommend the current LTS release.
+Node.js 22 or later. We recommend the current LTS release.
 
 ## Running the CLI
 

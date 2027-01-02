@@ -71,7 +71,15 @@ export const useExtensionInternalStore = createGlobalStore('extensionInternal', 
 
 export const useExtensionStore = jest.fn();
 
-export const ExtensionSlot = jest.fn().mockImplementation(({ children }) => <>{children}</>);
+// The mock models a slot with no connected extensions, so it always renders `fallback`, as the real component does
+// in that state. `select` is not simulated (it cannot change an empty list). Tests that need a populated slot can
+// override this with `ExtensionSlot.mockImplementation(...)`.
+export const ExtensionSlot = jest.fn().mockImplementation(({ children, fallback }) => (
+  <>
+    {children}
+    {fallback}
+  </>
+));
 
 export const Extension = jest.fn().mockImplementation((props: any) => <slot />);
 

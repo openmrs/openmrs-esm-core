@@ -15,8 +15,6 @@
   "Clinic": "Clinique",
   "close": "Fermer",
   "closeAllOpenedWorkspaces": "Abandonner les modifications dans les {{count}} espaces de travail ",
-  "closeWorkspaces2PromptBody": "Vous êtes sur le point de fermer l(es) espace(s) de travail suivant(s) qui pourrai(en)t avoir des modifications non enregistrées:",
-  "closeWorkspaces2PromptTitle": "Fermer l(es) espace(s) de travail",
   "closingAllWorkspacesPromptBody": "Il se pourrait qu'il y ait des modifications non enregistrées dans les espaces de travail suivants. Voulez-vous ignorer les modifications apportées dans les espace de travail suivants ? {{workspaceNames}}",
   "closingAllWorkspacesPromptTitle": "Vous avez des modifications non enregistrées",
   "confirm": "Valider",

@@ -2,7 +2,7 @@
 
 # Interface: ExtensionSlotProps
 
-Defined in: [packages/framework/esm-react-utils/src/ExtensionSlot.tsx:30](https://github.com/openmrs/openmrs-esm-core/blob/main/packages/framework/esm-react-utils/src/ExtensionSlot.tsx#L30)
+Defined in: [packages/framework/esm-react-utils/src/ExtensionSlot.tsx:35](https://github.com/openmrs/openmrs-esm-core/blob/main/packages/framework/esm-react-utils/src/ExtensionSlot.tsx#L35)
 
 ## Extends
 
@@ -964,7 +964,7 @@ Defined in: node\_modules/@types/react/index.d.ts:2953
 
 > `optional` **children?**: `ReactNode` \| ((`extension`, `state?`) => `ReactNode`)
 
-Defined in: [packages/framework/esm-react-utils/src/ExtensionSlot.tsx:32](https://github.com/openmrs/openmrs-esm-core/blob/main/packages/framework/esm-react-utils/src/ExtensionSlot.tsx#L32)
+Defined in: [packages/framework/esm-react-utils/src/ExtensionSlot.tsx:37](https://github.com/openmrs/openmrs-esm-core/blob/main/packages/framework/esm-react-utils/src/ExtensionSlot.tsx#L37)
 
 ***
 
@@ -1147,6 +1147,21 @@ Use `name`
 #### Inherited from
 
 [`ExtensionSlotBaseProps`](ExtensionSlotBaseProps.md).[`extensionSlotName`](ExtensionSlotBaseProps.md#extensionslotname)
+
+***
+
+### fallback?
+
+> `optional` **fallback?**: `ReactNode`
+
+Defined in: [packages/framework/esm-react-utils/src/ExtensionSlot.tsx:32](https://github.com/openmrs/openmrs-esm-core/blob/main/packages/framework/esm-react-utils/src/ExtensionSlot.tsx#L32)
+
+Content to render when there are no extensions to render in this slot
+  (after `select` has been applied).
+
+#### Inherited from
+
+[`ExtensionSlotBaseProps`](ExtensionSlotBaseProps.md).[`fallback`](ExtensionSlotBaseProps.md#fallback)
 
 ***
 

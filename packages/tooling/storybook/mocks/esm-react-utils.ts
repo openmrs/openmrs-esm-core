@@ -92,8 +92,9 @@ export const RenderIfValueIsTruthy: React.FC<PropsWithChildren<{ value: unknown;
 
 export const ComponentContext = React.createContext<any>(null);
 
-export const ExtensionSlot: React.FC<PropsWithChildren<any>> = ({ children }) =>
-  React.createElement(React.Fragment, null, children);
+// Like the framework mocks, this models a slot with no connected extensions, so it always renders `fallback`.
+export const ExtensionSlot: React.FC<PropsWithChildren<any>> = ({ children, fallback }) =>
+  React.createElement(React.Fragment, null, children, fallback);
 
 export const Extension: React.FC<any> = () => React.createElement('slot');
 

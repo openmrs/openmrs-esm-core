@@ -2,6 +2,8 @@ import { test } from '../core';
 import { expect } from '@playwright/test';
 import { HomePage, LoginPage } from '../pages';
 
+test.use({ storageState: { cookies: [], origins: [] } });
+
 test('View action buttons in the navbar', async ({ page }) => {
   const loginPage = new LoginPage(page);
   const homePage = new HomePage(page);

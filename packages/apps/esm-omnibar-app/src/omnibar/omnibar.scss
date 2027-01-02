@@ -1,0 +1,524 @@
+@use '@carbon/colors';
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@carbon/themes';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+// The field sits on the dark brand header. At rest it reads as a field, not an icon, so people
+// learn it does more than find patients; when opened it turns light, like the panel below it.
+
+$omnibar-min-width: 18rem;
+
+.omnibar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: clamp($omnibar-min-width, 34vw, 38rem);
+  margin-inline: layout.$spacing-05;
+}
+
+// The field fills the header between the location picker and the icons. The navbar's
+// top-nav-actions-slot doesn't grow, so the slot and the omnibar's entry in it are told to, and only
+// when the slot holds the omnibar. Both may shrink (min-width: 0), so on tablet the field-shaped
+// button gives way, down to about an icon, before the header overflows the screen. The slot's other
+// icons keep their size. On desktop the field never goes below its minimum. The closed icon-mode
+// magnifier stays at the end, next to the other icons. A browser without :has keeps the fixed widths.
+@supports selector(:has(*)) {
+  :global([data-extension-slot-name='top-nav-actions-slot']:has(> [data-extension-id='omnibar'])) {
+    flex: 1 1 auto;
+    min-width: 0;
+
+    > :global([data-extension-id='omnibar']) {
+      display: flex;
+      flex: 1 1 auto;
+      min-width: 0;
+
+      > .omnibar:not(.sheet) {
+        flex: 1 1 auto;
+        width: auto;
+        min-width: $omnibar-min-width;
+      }
+
+      > .fieldTrigger {
+        flex: 1 1 auto;
+        width: auto;
+        min-width: layout.$spacing-09;
+      }
+
+      > .iconTrigger {
+        margin-inline-start: auto;
+      }
+    }
+
+    > :global(:not([data-extension-id='omnibar'])) {
+      flex-shrink: 0;
+    }
+  }
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: layout.$spacing-03;
+  width: 100%;
+  height: layout.$spacing-07;
+  padding-inline: layout.$spacing-04 layout.$spacing-03;
+  background-color: rgba(255, 255, 255, 0.12);
+  color: themes.$text-on-color;
+  border-bottom: 1px solid transparent;
+  transition: background-color 110ms;
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.18);
+  }
+}
+
+.fieldActive,
+.fieldActive:hover {
+  background-color: $ui-02;
+  color: themes.$text-primary;
+  border-bottom-color: themes.$focus;
+}
+
+.fieldIcon {
+  flex-shrink: 0;
+  fill: currentColor;
+}
+
+// Wrapper for the input and ghost-text overlay.
+.inputWrapper {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.input {
+  @include type.type-style(body-compact-01);
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  // No inner padding, so the ghost text behind the input starts where the typed text does.
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  outline: none;
+
+  &::placeholder {
+    color: currentColor;
+    opacity: 0.72;
+  }
+}
+
+// Overlay behind the input showing ghost-text completion.
+.ghostOverlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  white-space: pre;
+  overflow: hidden;
+  @include type.type-style(body-compact-01);
+}
+
+// The typed part of the overlay: invisible, just occupies the same width as the input text.
+.ghostPrefix {
+  visibility: hidden;
+}
+
+// The ghost part: the completion text not yet typed.
+.ghostSuffix {
+  color: themes.$text-placeholder;
+}
+
+.shortcut {
+  @include type.type-style(label-01);
+  padding: 0 layout.$spacing-02;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 2px;
+  font-family: inherit;
+  opacity: 0.85;
+}
+
+.scopeChip {
+  @include type.type-style(label-01);
+  display: inline-flex;
+  align-items: center;
+  gap: layout.$spacing-02;
+  flex-shrink: 0;
+  max-width: 40%;
+  padding: layout.$spacing-01 layout.$spacing-02 layout.$spacing-01 layout.$spacing-03;
+  border-radius: 1rem;
+  background-color: colors.$teal-10;
+  color: colors.$teal-80;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// The chosen slash command, after the patient chip. Blue rather than teal, so the two never read as one.
+.commandChip {
+  @extend .scopeChip;
+  max-width: 30%;
+  background-color: colors.$blue-10;
+  color: colors.$blue-80;
+}
+
+.chipButton,
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+
+  svg {
+    fill: currentColor;
+  }
+
+  &:focus-visible {
+    outline: 2px solid themes.$focus;
+    outline-offset: -2px;
+  }
+}
+
+.chipButton {
+  padding: 0;
+  border-radius: 50%;
+}
+
+.iconButton {
+  width: layout.$spacing-07;
+  height: layout.$spacing-07;
+}
+
+.iconTrigger {
+  @extend .iconButton;
+  width: layout.$spacing-09;
+  height: layout.$spacing-09;
+  color: themes.$text-on-color;
+}
+
+// Tablet and phone: looks like the desktop field, but opens the full-screen sheet.
+.fieldTrigger {
+  @extend .field;
+  width: clamp(9rem, 38vw, 20rem);
+  margin-inline: layout.$spacing-03;
+  border: 0;
+  cursor: pointer;
+  text-align: start;
+
+  &:focus-visible {
+    outline: 2px solid themes.$focus;
+    outline-offset: -2px;
+  }
+}
+
+.fieldTriggerText {
+  @include type.type-style(body-compact-01);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.72;
+}
+
+.panel {
+  position: absolute;
+  top: 100%;
+  inset-inline: 0;
+  z-index: 9000;
+  max-height: min(70vh, 36rem);
+  overflow-y: auto;
+  background-color: $ui-02;
+  color: themes.$text-primary;
+  box-shadow: 0 layout.$spacing-03 layout.$spacing-05 rgba(0, 0, 0, 0.24);
+}
+
+// The completions strip: a row of completion chips just below the field, inside the panel.
+.completionStrip {
+  display: flex;
+  align-items: center;
+  gap: layout.$spacing-02;
+  padding: layout.$spacing-02 layout.$spacing-05;
+  border-bottom: 1px solid themes.$border-subtle-01;
+  overflow-x: auto;
+}
+
+// Visually hidden live region that announces the marked completion to screen readers.
+.completionAnnounce {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+// Each completion chip.
+.completionItem {
+  @include type.type-style(label-01);
+  display: inline-flex;
+  align-items: center;
+  gap: layout.$spacing-02;
+  padding: layout.$spacing-01 layout.$spacing-03;
+  border: 1px solid themes.$border-subtle-01;
+  border-radius: 4px;
+  background: themes.$layer-01;
+  color: themes.$text-primary;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+
+  &:hover {
+    background: themes.$layer-hover-01;
+  }
+}
+
+// The first completion is marked as the Tab target with a distinct border.
+.completionItemTab {
+  border-color: themes.$focus;
+}
+
+// Muted detail text shown after the label inside a chip.
+.completionDetail {
+  color: themes.$text-secondary;
+}
+
+.listbox,
+.listbox ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.groupHeading {
+  @include type.type-style(label-01);
+  padding: layout.$spacing-04 layout.$spacing-05 layout.$spacing-02;
+  color: themes.$text-secondary;
+}
+
+.groupLoading {
+  padding-inline: layout.$spacing-05;
+}
+
+.groupError,
+.groupNote,
+.emptyState {
+  @include type.type-style(body-compact-01);
+  margin: 0;
+  padding: layout.$spacing-03 layout.$spacing-05;
+  color: themes.$text-secondary;
+}
+
+// A provider's note can be one long token, such as a URL, that would otherwise widen the panel.
+.groupNote {
+  overflow-wrap: anywhere;
+}
+
+.emptyState {
+  padding-block: layout.$spacing-06;
+}
+
+// "No command /word", or why a command typed in full isn't available here. Quiet, and never a live
+// region: the text the user typed still goes to the providers.
+.commandNote {
+  @extend .groupNote;
+}
+
+.commandAliases {
+  margin-inline-start: layout.$spacing-03;
+  font-weight: 400;
+  color: themes.$text-secondary;
+}
+
+// A command none of whose providers declare this scope: listed so people learn it exists, never chosen.
+.option.commandUnavailable[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: layout.$spacing-04;
+  padding: layout.$spacing-03 layout.$spacing-05;
+  border-inline-start: 3px solid transparent;
+  cursor: pointer;
+}
+
+.optionText {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-01;
+  min-width: 0;
+}
+
+.optionSelected {
+  background-color: themes.$layer-selected-01;
+  border-inline-start-color: themes.$interactive;
+}
+
+// Patient rows take the patient search app's spacing, where the avatar and text carry their own
+// margins, with its divider and grey hover. The selected bar and background still show over them.
+.patientOption {
+  gap: 0;
+  padding: 0;
+  border-bottom: 1px solid $ui-03;
+
+  &:hover:not(.optionSelected) {
+    background-color: $ui-01;
+  }
+}
+
+.option[aria-disabled='true'],
+.sourceLink[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+.optionTitle {
+  @include type.type-style(body-compact-01);
+  font-weight: 600;
+}
+
+.optionSubtitle {
+  @include type.type-style(label-01);
+  color: themes.$text-secondary;
+}
+
+.scopeNotice {
+  @include type.type-style(body-compact-01);
+  display: block;
+  width: 100%;
+  padding: layout.$spacing-03 layout.$spacing-05;
+  border: 0;
+  border-bottom: 1px solid themes.$border-subtle-01;
+  background: themes.$layer-accent-01;
+  color: themes.$link-primary;
+  text-align: start;
+  cursor: pointer;
+}
+
+// The answer region sits below the list and never shares its arrow-key order, so a streaming
+// answer can't push a result away from under the cursor.
+.answer {
+  margin-top: layout.$spacing-03;
+  padding-bottom: layout.$spacing-04;
+  border-top: 1px solid themes.$border-subtle-01;
+  background-color: themes.$layer-01;
+}
+
+.answerText {
+  @include type.type-style(body-01);
+  margin: 0;
+  padding: layout.$spacing-02 layout.$spacing-05;
+  max-width: 70ch;
+  white-space: pre-wrap;
+}
+
+.caret {
+  display: inline-block;
+  width: 0.5ch;
+  height: 1em;
+  margin-inline-start: 2px;
+  vertical-align: text-bottom;
+  background-color: currentColor;
+  animation: blink 1s steps(1) infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: layout.$spacing-02 layout.$spacing-04;
+  padding: layout.$spacing-03 layout.$spacing-05 0;
+}
+
+.sourcesLabel {
+  @include type.type-style(label-01);
+  color: themes.$text-secondary;
+}
+
+.sourceLink {
+  @include type.type-style(label-01);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: themes.$link-primary;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+// The quiet line saying what Enter does inside a chart. Also a button, for touch and the pointer.
+.submitHint {
+  @include type.type-style(body-compact-01);
+  display: block;
+  width: 100%;
+  padding: layout.$spacing-04 layout.$spacing-05;
+  border: 0;
+  border-top: 1px solid themes.$border-subtle-01;
+  background: none;
+  color: themes.$link-primary;
+  text-align: start;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+
+  &:hover {
+    background: themes.$layer-hover-01;
+  }
+
+  &:focus-visible {
+    outline: 2px solid themes.$focus;
+    outline-offset: -2px;
+  }
+}
+
+.footer {
+  @include type.type-style(label-01);
+  padding: layout.$spacing-03 layout.$spacing-05;
+  border-top: 1px solid themes.$border-subtle-01;
+  color: themes.$text-secondary;
+}
+
+// Tablet and phone: a full-screen sheet rather than a dropdown.
+.sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  flex-direction: column;
+  align-items: stretch;
+  width: auto;
+  margin: 0;
+  background-color: $ui-02;
+
+  .field {
+    height: layout.$spacing-09;
+  }
+
+  .panel {
+    position: static;
+    flex: 1;
+    max-height: none;
+    box-shadow: none;
+  }
+}

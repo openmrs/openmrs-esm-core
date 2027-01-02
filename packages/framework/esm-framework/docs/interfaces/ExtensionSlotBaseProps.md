@@ -24,6 +24,17 @@ Use `name`
 
 ***
 
+### fallback?
+
+> `optional` **fallback?**: `ReactNode`
+
+Defined in: [packages/framework/esm-react-utils/src/ExtensionSlot.tsx:32](https://github.com/openmrs/openmrs-esm-core/blob/main/packages/framework/esm-react-utils/src/ExtensionSlot.tsx#L32)
+
+Content to render when there are no extensions to render in this slot
+  (after `select` has been applied).
+
+***
+
 ### name
 
 > **name**: `string`

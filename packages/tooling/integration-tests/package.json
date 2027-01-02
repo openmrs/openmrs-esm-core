@@ -5,7 +5,7 @@
   "license": "MPL-2.0",
   "description": "Tests that span more than one OpenMRS package and so belong to none of them. Not published; nothing depends on this package, which keeps its fixtures out of every other package's Turborepo cache key.",
   "engines": {
-    "node": ">= 20.0.0"
+    "node": ">= 22"
   },
   "scripts": {
     "test": "cross-env TZ=UTC vitest run",

@@ -2,7 +2,11 @@ import { test } from '../core';
 import { expect } from '@playwright/test';
 import { LoginPage, HomePage } from '../pages';
 
-test('User succesfully navigates to Two-Factor Authentiaction page and sets up authenticator app', async ({ page }) => {
+test.use({ storageState: { cookies: [], origins: [] } });
+
+test('User successfully navigates to Two-Factor Authentication page and sets up authenticator app', async ({
+  page,
+}) => {
   const loginPage = new LoginPage(page);
   const homePage = new HomePage(page);
   const topNav = page.getByRole('banner', { name: 'OpenMRS' });

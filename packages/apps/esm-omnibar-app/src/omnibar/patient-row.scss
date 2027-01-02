@@ -1,0 +1,106 @@
+@use '@carbon/colors';
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@carbon/themes';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+// The sizes, type and colours of the patient search app's compact result: PatientPhoto's avatar in the
+// search app's 3.5rem tile, then PatientBannerPatientInfo's text.
+
+.avatar {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin: layout.$spacing-05;
+  overflow: hidden;
+  border-radius: 1px;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+.photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.initials {
+  font-size: 1.75rem;
+  line-height: 1;
+  color: themes.$text-on-color;
+  user-select: none;
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: layout.$spacing-05 layout.$spacing-03 layout.$spacing-05 0;
+}
+
+.nameRow {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+}
+
+.name {
+  @include type.type-style('heading-03');
+  margin-inline-end: layout.$spacing-02;
+  font-weight: 600;
+  color: colors.$gray-100;
+}
+
+.gender {
+  display: flex;
+  align-items: center;
+  gap: layout.$spacing-01;
+  color: colors.$gray-70;
+}
+
+.genderIcon {
+  display: inline-flex;
+}
+
+.demographics {
+  @include type.type-style('body-compact-02');
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: layout.$spacing-02;
+  margin-top: layout.$spacing-02;
+  color: $text-02;
+}
+
+.separator {
+  margin: layout.$spacing-01;
+}
+
+.primaryIdentifier,
+.secondaryIdentifier {
+  @include type.type-style('body-compact-02');
+  display: flex;
+  align-items: center;
+  gap: layout.$spacing-02;
+}
+
+.primaryIdentifier {
+  color: colors.$gray-100;
+}
+
+.identifierValue {
+  font-weight: bold;
+}
+
+// Carbon's tag sets its own margin and size; PatientBannerPatientInfo overrides them the same way.
+.tag {
+  max-inline-size: none;
+  margin: 0 !important;
+  font-size: inherit !important;
+}

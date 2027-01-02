@@ -5,7 +5,8 @@
   background-color: transparent;
   color: white;
   font-size: 14px;
-  padding: layout.$spacing-04 !important; // this gets unset in rtl language without !important
+  padding-block: layout.$spacing-04;
+  padding-inline: layout.$spacing-04 0;
 
   &:hover {
     color: white;

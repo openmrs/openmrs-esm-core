@@ -59,7 +59,6 @@ $extraWideWorkspaceWidth: 48.25rem;
     flex-direction: column;
     height: 100%;
     width: var(--workspaceWidth);
-    border-inline-start: 1px solid $text-03;
     background-color: #fff;
 
     &.maximized {
@@ -95,6 +94,10 @@ $extraWideWorkspaceWidth: 48.25rem;
 
 /* Desktop */
 :global(.omrs-breakpoint-gt-tablet) {
+  .workspaceInnerContainer {
+    border-inline-start: 1px solid $text-03;
+  }
+
   .header {
     position: relative;
     box-sizing: content-box;

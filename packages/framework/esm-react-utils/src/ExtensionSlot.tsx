@@ -25,6 +25,11 @@ export interface ExtensionSlotBaseProps {
    *   `Extension` component.
    */
   state?: Record<string | symbol | number, unknown>;
+  /**
+   * Content to render when there are no extensions to render in this slot
+   *   (after `select` has been applied).
+   */
+  fallback?: React.ReactNode;
 }
 
 export interface ExtensionSlotProps
@@ -53,6 +58,13 @@ function defaultSelect(extensions: Array<AssignedExtension>) {
  * ```
  *
  * @example
+ * Rendering a fallback when no extensions are connected
+ *
+ * ```tsx
+ * <ExtensionSlot name="Foo" fallback={<DefaultFoo />} />
+ * ```
+ *
+ * @example
  * Passing a function as children
  *
  * ```tsx
@@ -73,6 +85,7 @@ export function ExtensionSlot({
   select = defaultSelect,
   children,
   state,
+  fallback,
   style,
   ...divProps
 }: ExtensionSlotProps) {
@@ -102,6 +115,7 @@ export function ExtensionSlot({
       style={{ ...style, position: 'relative' }}
       {...divProps}
     >
+      {name && !extensionsToRender?.length && fallback}
       {name &&
         extensionsToRender?.map((extension, i) => (
           <ComponentContext.Provider
