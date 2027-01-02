@@ -9,7 +9,7 @@ Below is the documentation for this repository.
 
 # O3 Frontend Core
 
-This is a [monorepo](https://yarnpkg.com/advanced/lexicon#monorepo) containing the core packages for the O3 frontend. These packages handle cross-cutting concerns such as the configuration and extension systems, the core framework, global state management, the styleguide, and more.
+This is a [monorepo](https://v4.yarnpkg.com/advanced/lexicon#monorepo) containing the core packages for the O3 frontend. These packages handle cross-cutting concerns such as the configuration and extension systems, the core framework, global state management, the styleguide, and more.
 
 ## Available Packages
 
@@ -312,7 +312,7 @@ in the Patient Chart repo.
 
 ### Version and release
 
-We use Yarn [workspaces](https://yarnpkg.com/features/workspaces) to handle versioning in this monorepo.
+We use Yarn [workspaces](https://v4.yarnpkg.com/features/workspaces) to handle versioning in this monorepo.
 
 To increment the version, run the following command:
 
